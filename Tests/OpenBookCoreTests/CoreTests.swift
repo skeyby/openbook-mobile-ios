@@ -354,11 +354,14 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
         await feed.load(reset: true) { credentials }
         let next = try #require(feed.timeline.nextPage)
         await feed.load(reset: false) { credentials }
-        #expect(feed.errorMessage?.contains("HTTP 422") == true)
+        #expect(feed.needsRestart)
+        #expect(feed.errorMessage?.contains("Ricarica dall’inizio") == true)
         #expect(feed.timeline.posts.count == 1)
         #expect(feed.timeline.nextPage == next)
+        #expect(await feed.load(reset: false) { credentials } == nil)
         await feed.load(reset: true) { credentials }
         #expect(feed.errorMessage == nil)
+        #expect(!feed.needsRestart)
         #expect(feed.timeline.posts.count == 1)
     }
 

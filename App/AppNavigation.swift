@@ -5,7 +5,7 @@ import OpenBookCore
 // Every context pushes the same value routes into the home's NavigationStack.
 enum AppRoute: Hashable {
     case myProfile, followRequests, person(String), mention(PostMention), hashtag(PostHashtag), post(String), people(String, Relationship)
-    case myCollections, collection(String)
+    case myCollections, collection(String), hashtags
     case notifications, postComment(postID: String, commentID: String)
 }
 

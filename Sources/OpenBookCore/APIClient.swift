@@ -56,6 +56,99 @@ public struct APIClient: Sendable {
         return result.profiles
     }
 
+    public func search(query: String, credentials: Credentials) async throws -> DiscoveryResults {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { throw OpenBookError.message("Inserisci un termine di ricerca.") }
+        let query = [URLQueryItem(name: "q", value: term)]
+        let hashtagsOnly = term.hasPrefix("#")
+        var parameters = query
+        if hashtagsOnly { parameters.append(.init(name: "type", value: "hashtag")) }
+        do {
+            let result: DiscoveryResults = try await decode(
+                authorizedRequest(path: "/rest/v1/search", query: parameters, credentials: credentials),
+                validation: hashtagsOnly ? .hashtagSearch : .standard).0
+            return hashtagsOnly ? DiscoveryResults(profiles: nil, hashtags: result.hashtags) : result
+        } catch SearchCapabilityError.unsupportedHashtags {
+            return DiscoveryResults(profiles: nil, hashtags: nil)
+        }
+    }
+
+    public func hashtag(_ tag: PostHashtag, credentials: Credentials) async throws -> Hashtag {
+        // The literal "trending" is reserved for the ranking route. URLComponents
+        // encodes the number sign in the path when constructing the request.
+        let name = tag.name == "trending" ? tag.title : tag.name
+        let result: Hashtag = try await decode(authorizedRequest(path: "/rest/v1/hashtags/\(name)", credentials: credentials)).0
+        guard result.tag == tag else { throw OpenBookError.message("L’hashtag ricevuto non corrisponde a quello richiesto.") }
+        return result
+    }
+
+    public func hashtagFollow(_ tag: PostHashtag, credentials: Credentials) async throws -> HashtagFollowStatus {
+        let result: Follow = try await decode(authorizedRequest(path: "/rest/v1/hashtags/\(tag.name)/follow", credentials: credentials)).0
+        guard let status = HashtagFollowStatus(rawValue: result.followStatus) else {
+            throw OpenBookError.message("Stato del seguito dell’hashtag non riconosciuto.")
+        }
+        return status
+    }
+
+    public func setHashtagFollow(_ tag: PostHashtag, following: Bool, credentials: Credentials) async throws -> HashtagFollowStatus {
+        var request = authorizedRequest(path: "/rest/v1/hashtags/\(tag.name)/follow", credentials: credentials)
+        request.httpMethod = following ? "PUT" : "DELETE"
+        let (data, reply) = try await response(request)
+        if following {
+            guard [200, 201].contains(reply.statusCode),
+                  try JSONDecoder().decode(Follow.self, from: data).status == .accepted else {
+                throw OpenBookError.message("Risposta inattesa al seguito dell’hashtag.")
+            }
+            return .accepted
+        }
+        guard reply.statusCode == 204 else { throw OpenBookError.message("Risposta inattesa all’annullamento del seguito.") }
+        return .none
+    }
+
+    public func trendingHashtags(credentials: Credentials) async throws -> [Hashtag] {
+        try await decode(authorizedRequest(path: "/rest/v1/hashtags/trending", credentials: credentials)).0
+    }
+
+    public func followedHashtags(nextPage: URL? = nil, credentials: Credentials) async throws -> CollectionPage<Hashtag> {
+        let path = "/rest/v1/me/hashtags"
+        let query = [URLQueryItem(name: "limit", value: "20"), .init(name: "sort", value: "hashtagName"), .init(name: "direction", value: "asc")]
+        var request = authorizedRequest(path: path, query: query, credentials: credentials)
+        if let nextPage {
+            _ = try validateHashtagPage(nextPage, instance: credentials.instance)
+            request.url = nextPage
+        }
+        let (items, reply): ([Hashtag], HTTPURLResponse) = try await decode(request)
+        guard items.allSatisfy({ $0.followStatus == .accepted }) else {
+            throw OpenBookError.message("La risposta contiene hashtag non seguiti.")
+        }
+        let next = try items.isEmpty ? nil : nextLink(reply, relativeTo: request.url)
+        if let next {
+            let after = try validateHashtagPage(next, instance: credentials.instance)
+            guard after == items.last?.id else {
+                throw OpenBookError.message("Il riferimento della pagina successiva non corrisponde all’ultimo hashtag.")
+            }
+        }
+        return CollectionPage(items: items, next: next)
+    }
+
+    private func validateHashtagPage(_ link: URL, instance: Instance) throws -> String {
+        let origin = instance.origin
+        let port = origin.scheme == "https" ? 443 : 80
+        let parts = URLComponents(url: link, resolvingAgainstBaseURL: false)
+        let items = parts?.queryItems ?? []
+        let query = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
+        guard link.scheme == origin.scheme, link.host == origin.host,
+              (link.port ?? port) == (origin.port ?? port), link.user == nil, link.password == nil, link.fragment == nil,
+              parts?.percentEncodedPath == "/rest/v1/me/hashtags", query.count == items.count,
+              Set(query.keys).isSubset(of: ["after", "limit", "sort", "direction"]),
+              (query["sort"] ?? "hashtagName") == "hashtagName", (query["direction"] ?? "asc") == "asc",
+              query["limit"].map({ Int($0).map { (1...100).contains($0) } ?? false }) ?? true,
+              let after = query["after"], PostHashtag(after)?.name == after else {
+            throw OpenBookError.message("La pagina successiva non appartiene alla lista degli hashtag seguiti. Ricarica dall’inizio.")
+        }
+        return after
+    }
+
     public func posts(engine: PostEngine = .timeline, nextPage: URL? = nil, credentials: Credentials) async throws -> PostsPage {
         try await posts(source: .feed(engine), nextPage: nextPage, credentials: credentials)
     }
@@ -260,7 +353,7 @@ public struct APIClient: Sendable {
         do {
             // Keep the body owner alive until URLSession has finished reading the file.
             let (data, response) = try await response(request, uploadFile: multipart?.url,
-                                                       publishingLocation: draft.postAttributes != nil)
+                                                       validation: draft.postAttributes != nil ? .locationPublication : .standard)
             withExtendedLifetime(multipart) { }
             if response.statusCode == 201 { return PostCreation(post: try? JSONDecoder().decode(Post.self, from: data)) }
             if response.statusCode == 202 {
@@ -622,14 +715,23 @@ public struct APIClient: Sendable {
         return authorizedRequest(path: "/rest/v1/persons/\(id)\(suffix)", query: query, credentials: credentials)
     }
 
-    private func decode<T: Decodable>(_ input: URLRequest, tokenExchange: Bool = false) async throws -> (T, HTTPURLResponse) {
-        let (data, response) = try await response(input, tokenExchange: tokenExchange)
+    private enum ValidationContext {
+        case standard, locationPublication, hashtagSearch
+    }
+
+    private enum SearchCapabilityError: Error {
+        case unsupportedHashtags
+    }
+
+    private func decode<T: Decodable>(_ input: URLRequest, tokenExchange: Bool = false,
+                                      validation: ValidationContext = .standard) async throws -> (T, HTTPURLResponse) {
+        let (data, response) = try await response(input, tokenExchange: tokenExchange, validation: validation)
         do { return (try JSONDecoder().decode(T.self, from: data), response) }
         catch { throw OpenBookError.message("La risposta non corrisponde al formato API atteso. La specifica potrebbe essere cambiata.") }
     }
 
     private func response(_ input: URLRequest, tokenExchange: Bool = false, uploadFile: URL? = nil,
-                          publishingLocation: Bool = false) async throws -> (Data, HTTPURLResponse) {
+                          validation: ValidationContext = .standard) async throws -> (Data, HTTPURLResponse) {
         var request = input
         request.setValue("application/json, application/problem+json", forHTTPHeaderField: "Accept")
         request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -640,7 +742,13 @@ public struct APIClient: Sendable {
         guard let response = rawResponse as? HTTPURLResponse else { throw OpenBookError.message("Risposta del server non valida.") }
         guard (200..<300).contains(response.statusCode) else {
             let problem = try? JSONDecoder().decode(Problem.self, from: data)
-            if publishingLocation, response.statusCode == 422, let fields = problem?.errors?.keys, !fields.isEmpty,
+            if validation == .hashtagSearch, response.statusCode == 422,
+               let fields = problem?.errors?.keys, Set(fields) == ["type"] {
+                // Older search endpoints accept only type=profile. Keep genuine query
+                // validation errors distinct and avoid an extra request for every term.
+                throw SearchCapabilityError.unsupportedHashtags
+            }
+            if validation == .locationPublication, response.statusCode == 422, let fields = problem?.errors?.keys, !fields.isEmpty,
                fields.allSatisfy({ $0 == "postAttributes" || $0 == "postAttributes.postLocation" || $0.hasPrefix("postAttributes.postLocation.") }) {
                 throw OpenBookError.http(422, "L’istanza non ha accettato la posizione. Disattiva «Aggiungi località al post» per pubblicare senza.")
             }

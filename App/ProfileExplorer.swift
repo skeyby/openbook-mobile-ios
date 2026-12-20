@@ -4,23 +4,25 @@ import OpenBookCore
 import UIKit
 #endif
 
-struct ProfileExplorer: View {
+struct SearchPanel: View {
     @EnvironmentObject private var store: AppStore
     @FocusState private var isQueryFocused: Bool
     #if os(iOS)
     @State private var isKeyboardVisible = false
     @ScaledMetric(relativeTo: .body) private var keyboardRowHeight: CGFloat = 58
+    @ScaledMetric(relativeTo: .caption) private var keyboardSectionHeight: CGFloat = 24
     #endif
-    let search: ProfileSearch
+    let search: DiscoverySearch
     let autofocus: Bool
     let resultsHeight: CGFloat
     let limitsResultsWithKeyboard: Bool
     let close: () -> Void
-    let openProfile: (String) -> Void
+    let openResult: (AppRoute) -> Void
 
     var body: some View {
         let request = search.request
         let session = store.sessionRevision
+        let revision = store.hashtagFollows.revision
         VStack(alignment: .leading, spacing: 6) {
             #if os(iOS)
             resultRegion
@@ -57,9 +59,11 @@ struct ProfileExplorer: View {
                 let credentials = try await store.authorizedCredentials()
                 try Task.checkCancellation()
                 guard session == store.sessionRevision else { throw CancellationError() }
-                let profiles = try await store.api.searchProfiles(query: term, credentials: credentials)
-                guard session == store.sessionRevision else { throw CancellationError() }
-                return profiles
+                let result = try await store.api.search(query: term, credentials: credentials)
+                guard session == store.sessionRevision, search.request == request else { throw CancellationError() }
+                try Task.checkCancellation()
+                store.hashtagFollows.ingest(result.hashtags ?? [], ifRevision: revision)
+                return result
             }
         }
     }
@@ -68,13 +72,13 @@ struct ProfileExplorer: View {
         HStack(spacing: 4) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField("Nome, nome utente o handle", text: Binding(get: { search.query }, set: search.updateQuery))
+                TextField("Profili e hashtag", text: Binding(get: { search.query }, set: search.updateQuery))
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
                     #endif
                     .textFieldStyle(.plain)
-                    .accessibilityLabel("Cerca profili")
+                    .accessibilityLabel("Cerca profili e hashtag")
                     .accessibilityIdentifier("profile-search-field")
                     .focused($isQueryFocused)
                     .submitLabel(.search)
@@ -104,31 +108,23 @@ struct ProfileExplorer: View {
     @ViewBuilder
     private var resultRegion: some View {
         if limitsResultsWithKeyboard, isKeyboardVisible, isQueryFocused,
-           case .results(let profiles) = search.state, !profiles.isEmpty {
-            keyboardResults(profiles)
+           case .results(let result) = search.state {
+            let rowHeight = max(52, keyboardRowHeight)
+            let profileCount = result.profiles?.count ?? 0
+            let hashtagCount = (result.hashtags?.count ?? 0) + (missingExactHashtag(in: result) == nil ? 0 : 1)
+            let count = min(3, profileCount + hashtagCount)
+            let sections = (profileCount > 0 ? 1 : 0) + (count > profileCount ? 1 : 0)
+            let height = min(resultsHeight, rowHeight * CGFloat(max(1, count)) + keyboardSectionHeight * CGFloat(sections))
+            ScrollView {
+                resultContent(rowHeight: rowHeight)
+            }
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.never)
+            .frame(height: height)
         } else {
             standardResultRegion
         }
-    }
-
-    private func keyboardResults(_ profiles: [PersonReference]) -> some View {
-        let rowHeight = max(52, keyboardRowHeight)
-        let visibleCount = min(3, profiles.count)
-        return ScrollView {
-            LazyVStack(spacing: 0) {
-                ForEach(profiles) { person in
-                    resultRow(person, height: rowHeight)
-                        .overlay(alignment: .bottom) {
-                            if person.id != profiles.last?.id { Divider().allowsHitTesting(false) }
-                        }
-                }
-            }
-            .scrollTargetLayout()
-        }
-        .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.never)
-        .frame(height: min(resultsHeight, rowHeight * CGFloat(visibleCount)))
     }
 
     @ViewBuilder
@@ -148,25 +144,52 @@ struct ProfileExplorer: View {
     }
     #endif
 
+    private var results: some View { resultContent() }
+
     @ViewBuilder
-    private var results: some View {
+    private func resultContent(rowHeight: CGFloat? = nil) -> some View {
         switch search.state {
         case .idle: EmptyView()
         case .loading:
             ProgressView("Ricerca in corso…").padding(8)
-        case .results(let profiles):
-            if profiles.isEmpty {
-                Text("Nessun profilo trovato.").foregroundStyle(.secondary).padding(8)
+        case .results(let result):
+            let profiles = result.profiles ?? []
+            let hashtags = result.hashtags ?? []
+            let exact = missingExactHashtag(in: result)
+            if profiles.isEmpty && hashtags.isEmpty && exact == nil {
+                Text("Nessun risultato.").foregroundStyle(.secondary).padding(8)
             } else {
-                VStack(spacing: 0) {
-                    ForEach(profiles) { person in
-                        resultRow(person)
-                        if person.id != profiles.last?.id { Divider() }
+                VStack(alignment: .leading, spacing: 0) {
+                    if !profiles.isEmpty {
+                        sectionTitle("Profili")
+                        ForEach(profiles) { person in
+                            resultRow(person, height: rowHeight)
+                            if person.id != profiles.last?.id { Divider() }
+                        }
+                    }
+                    if !hashtags.isEmpty || exact != nil {
+                        sectionTitle("Hashtag")
+                        if let exact {
+                            tagRow(exact, label: "Apri \(exact.title)", height: rowHeight)
+                            if !hashtags.isEmpty { Divider() }
+                        }
+                        ForEach(hashtags) { hashtag in
+                            tagRow(hashtag.tag, height: rowHeight)
+                            if hashtag.id != hashtags.last?.id { Divider() }
+                        }
                     }
                 }
+                .scrollTargetLayout()
             }
         case .unavailable:
-            Text("La ricerca dei profili non è disponibile su questa istanza.").foregroundStyle(.secondary).padding(8)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(search.query.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("#")
+                     ? "La ricerca degli hashtag non è disponibile su questa istanza."
+                     : "La ricerca non è disponibile su questa istanza.")
+                    .foregroundStyle(.secondary)
+                Button("Riprova") { search.submit() }
+            }
+            .padding(8)
         case .failure(let message):
             VStack(alignment: .leading, spacing: 4) {
                 Text(message).foregroundStyle(.secondary)
@@ -176,10 +199,55 @@ struct ProfileExplorer: View {
         }
     }
 
+    private func missingExactHashtag(in result: DiscoveryResults) -> PostHashtag? {
+        let term = search.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard term.hasPrefix("#"), let tag = PostHashtag(term), let hashtags = result.hashtags,
+              !hashtags.contains(where: { $0.tag == tag }) else { return nil }
+        return tag
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+    }
+
+    private func tagRow(_ tag: PostHashtag, label: String? = nil, height: CGFloat?) -> some View {
+        Button {
+            isQueryFocused = false
+            openResult(.hashtag(tag))
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "number")
+                    .font(.title3)
+                    .foregroundStyle(.tint)
+                    .frame(width: 38, height: 38)
+                    .background(.quaternary, in: Circle())
+                    .accessibilityHidden(true)
+                Text(label ?? tag.title).lineLimit(height == nil ? nil : 1)
+                Spacer(minLength: 0)
+                if store.hashtagFollows.states[tag] == .accepted {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.tint)
+                        .accessibilityLabel("Segui già")
+                }
+                Image(systemName: "chevron.right").font(.caption)
+                    .foregroundStyle(.secondary).accessibilityHidden(true)
+            }
+            .padding(.horizontal, 6)
+            .frame(minHeight: height ?? 44, maxHeight: height)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     private func resultRow(_ person: PersonReference, height: CGFloat? = nil) -> some View {
         Button {
             isQueryFocused = false
-            openProfile(person.id)
+            openResult(.person(person.id))
         } label: {
             HStack(spacing: 8) {
                 PersonReferenceRow(person: person, singleLine: height != nil)

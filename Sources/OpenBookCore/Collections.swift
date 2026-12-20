@@ -64,6 +64,11 @@ public struct CollectionPerson: Decodable, Identifiable, Sendable {
 public struct CollectionPage<Item: Identifiable & Sendable>: Sendable where Item.ID == String {
     public let items: [Item]
     public let next: URL?
+
+    public init(items: [Item], next: URL?) {
+        self.items = items
+        self.next = next
+    }
 }
 
 @MainActor @Observable

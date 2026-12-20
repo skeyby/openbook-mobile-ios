@@ -27,7 +27,12 @@ if args.record:
     examples = spec['components']['schemas']['Person']['examples']
     (ROOT / 'Tests/OpenBookCoreTests/Fixtures/person.json').write_text(json.dumps(examples[0], indent=2) + '\n')
     search = spec['paths']['/search']['get']['responses']['200']['content']['application/json']['example']
-    (ROOT / 'Tests/OpenBookCoreTests/Fixtures/search-profiles.json').write_text(json.dumps(search, indent=2) + '\n')
+    (ROOT / 'Tests/OpenBookCoreTests/Fixtures/search-profiles.json').write_text(json.dumps({'profiles': search['profiles']}, indent=2) + '\n')
+    (ROOT / 'Tests/OpenBookCoreTests/Fixtures/search-discovery.json').write_text(json.dumps(search, indent=2) + '\n')
+    for path, filename in [('/me/hashtags', 'hashtags-followed'), ('/hashtags/trending', 'hashtags-trending'),
+                           ('/hashtags/{tag}', 'hashtag-detail')]:
+        example = spec['paths'][path]['get']['responses']['200']['content']['application/json']['example']
+        (ROOT / f'Tests/OpenBookCoreTests/Fixtures/{filename}.json').write_text(json.dumps(example, indent=2) + '\n')
     post_examples = spec['paths']['/posts']['get']['responses']['200']['content']['application/json']['examples']
     for engine in ('world', 'timeline'):
         (ROOT / f'Tests/OpenBookCoreTests/Fixtures/posts-{engine}.json').write_text(json.dumps(post_examples[engine]['value'], indent=2) + '\n')

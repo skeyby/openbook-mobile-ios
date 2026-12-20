@@ -7,7 +7,8 @@ The project is in early development and follows an evolving, experimental REST A
 ## Features
 
 - Personal Timeline and World feeds, with infinite scrolling and pull to refresh.
-- Profiles, personal posts, shared posts, followers and following; profile search by name, username or handle.
+- Profiles, personal posts, shared posts, followers and following.
+- Unified profile and hashtag search, followed hashtags and trending tags.
 - Follow/unfollow, pending follow state, and approval or rejection of incoming follow requests.
 - Post details, likes and manual boosts, with shared state across screens.
 - Save posts and profiles to collections, and browse collections shared by other profiles.
@@ -42,13 +43,13 @@ Instances should use HTTPS with a trusted certificate. HTTP is accepted only for
 
 Disconnecting removes the local session. It does not revoke the token remotely. A definitive token-refresh rejection clears the saved session and asks you to sign in again; temporary failures remain retryable. The current screen and draft stay in memory until you explicitly disconnect.
 
-Choose **Menu account → Cerca profili** to search by name, username or handle. Results appear as you type in a panel above the iOS keyboard or a popover on macOS. With the iPhone keyboard open, the panel shows up to three results at a time and scrolls through the rest. The instance searches profiles it already knows, including remote accounts, and sets the result limit. Select a result to open the profile and go back to return to your search.
+Choose **Menu account → Cerca** to search profiles by name, username or handle and discover hashtags. Start the query with `#` to search hashtags only. Results appear as you type in a panel above the iOS keyboard or a popover on macOS. With the iPhone keyboard open, the panel shows up to three results at a time and scrolls through the rest. The instance searches profiles it already knows, including remote accounts, and sets the result limit. Select a result to open the profile or hashtag feed and go back to return to your search.
 
 Open the bell in the home toolbar to see recent notifications. Unread rows are highlighted. Tap a row to mark it as read and open its destination if available. The unread count refreshes once per minute while the app is active.
 
 Tap a `@user@server` mention in a post, comment or profile biography to open the matching profile in the app. The profile must be visible in the connected instance’s search results.
 
-Tap a `#hashtag` in any of those places to open its feed. It shows posts visible to you on the connected instance, newest first.
+Tap a `#hashtag` in any of those places to open its feed. It shows posts visible to you on the connected instance, newest first. Follow a hashtag from its feed or explore **Menu account → Hashtag**, with **Seguiti** and **Tendenze**. The server includes relevant public posts in your timeline. Older instances retain profile search and hashtag feeds where available.
 
 On iPhone, pull down to refresh the home feed or choose **Menu account → Aggiorna**.
 

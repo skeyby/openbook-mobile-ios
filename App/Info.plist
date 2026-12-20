@@ -6,6 +6,7 @@
         <key>CFBundleURLName</key><string>it.brancatelli.openbook.mobile.oauth</string>
         <key>CFBundleURLSchemes</key><array><string>it.brancatelli.openbook.mobile</string></array>
     </dict></array>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
     <key>NSLocalNetworkUsageDescription</key><string>OpenBook si collega alla tua istanza di sviluppo nella rete locale.</string>
     <key>NSLocationWhenInUseUsageDescription</key><string>OpenBook usa la posizione quando scegli di aggiungere una località al post. Le coordinate vengono inviate all’istanza quando pubblichi.</string>

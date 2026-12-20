@@ -18,10 +18,11 @@ struct TimelineView: View {
     @State private var isComposing = false
     @State private var feedRevision = UUID()
     @State private var publicationMessage: String?
-    @State private var profileSearch = ProfileSearch()
+    @State private var discoverySearch = DiscoverySearch()
     @State private var isSearchPresented = false
     @State private var autofocusSearch = true
     @State private var restoreSearchOnBack = false
+    @State private var reloadTimelineOnBack = false
 
     private var instanceName: String { store.instanceMetadata?.displayName ?? instanceHost }
 
@@ -47,7 +48,14 @@ struct TimelineView: View {
             timelineNavigation
             #endif
         }
-        .onChange(of: navigation.path.isEmpty, restoreSearchIfNeeded)
+        .onChange(of: navigation.path.isEmpty) {
+            if navigation.path.isEmpty { refreshAfterHashtagChange() }
+            restoreSearchIfNeeded()
+        }
+        .onChange(of: store.hashtagFollows.mutationRevision) {
+            reloadTimelineOnBack = true
+            if navigation.path.isEmpty { refreshAfterHashtagChange() }
+        }
         .onChange(of: store.sessionRevision, resetSearch)
         .task(id: pollingSession) {
             guard pollingSession != nil else { return }
@@ -75,10 +83,8 @@ struct TimelineView: View {
                     case .collection(let id): CollectionDetailView(collectionID: id)
                     case .person(let id): PersonView(target: .id(id))
                     case .mention(let mention): PersonView(target: .mention(mention))
-                    case .hashtag(let tag):
-                        PostListView(source: .hashtag(tag), api: store.api, title: nil) { EmptyView() }
-                            .navigationTitle(tag.title)
-                            .modifier(BackNavigation())
+                    case .hashtag(let tag): HashtagDetailView(tag: tag)
+                    case .hashtags: HashtagsView()
                     case .post(let id): PostDetailView(postID: id, api: store.api)
                     case .postComment(let postID, let commentID): PostDetailView(postID: postID, focusCommentID: commentID, api: store.api)
                     case .people(let id, let relationship): PeopleView(personID: id, relationship: relationship)
@@ -217,8 +223,9 @@ struct TimelineView: View {
     private func accountMenu(@ViewBuilder refreshButton: () -> some View) -> some View {
         Menu {
             Button("Il mio profilo", systemImage: "person.crop.circle") { navigation.path.append(.myProfile) }
-            Button("Cerca profili", systemImage: "magnifyingglass") { presentSearch(autofocus: true) }
+            Button("Cerca", systemImage: "magnifyingglass") { presentSearch(autofocus: true) }
                 .accessibilityIdentifier("profile-search-button")
+            Button("Hashtag", systemImage: "number") { navigation.path.append(.hashtags) }
             Button("Collezioni", systemImage: "bookmark") { navigation.path.append(.myCollections) }
             refreshButton()
             if store.identityError != nil {
@@ -263,22 +270,22 @@ struct TimelineView: View {
     #endif
 
     private func searchPanel(resultsHeight: CGFloat) -> some View {
-        ProfileExplorer(search: profileSearch, autofocus: autofocusSearch, resultsHeight: resultsHeight,
-                        limitsResultsWithKeyboard: isPhone, close: closeSearch) { id in
+        SearchPanel(search: discoverySearch, autofocus: autofocusSearch, resultsHeight: resultsHeight,
+                        limitsResultsWithKeyboard: isPhone, close: closeSearch) { route in
             restoreSearchOnBack = true
             closeSearch()
-            navigation.path.append(.person(id))
+            navigation.path.append(route)
         }
     }
 
     private func presentSearch(autofocus: Bool) {
         autofocusSearch = autofocus
-        profileSearch.resume()
+        discoverySearch.resume()
         isSearchPresented = true
     }
 
     private func closeSearch() {
-        profileSearch.cancelPending()
+        discoverySearch.cancelPending()
         isSearchPresented = false
     }
 
@@ -291,7 +298,14 @@ struct TimelineView: View {
     private func resetSearch() {
         closeSearch()
         restoreSearchOnBack = false
-        profileSearch = ProfileSearch()
+        discoverySearch = DiscoverySearch()
+        reloadTimelineOnBack = false
+    }
+
+    private func refreshAfterHashtagChange() {
+        guard reloadTimelineOnBack else { return }
+        reloadTimelineOnBack = false
+        if engine == .timeline { feedRevision = UUID() }
     }
 
     private func returnToTimeline() {

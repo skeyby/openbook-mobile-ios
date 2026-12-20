@@ -23,17 +23,19 @@ struct PostListView<Header: View, RefreshControl: View>: View {
     let title: String?
     let isRefreshingHeader: Bool
     let columnWidth: CGFloat?
+    let canFollowMissingHashtag: Bool
     let refreshHeader: (() async -> Bool)?
     let header: Header
     private let refreshControl: (PostRefreshButton) -> RefreshControl
 
     init(source: PostSource, api: APIClient, title: String?, isRefreshingHeader: Bool = false, columnWidth: CGFloat? = nil,
-         refreshHeader: (() async -> Bool)? = nil,
+         canFollowMissingHashtag: Bool = false, refreshHeader: (() async -> Bool)? = nil,
          @ViewBuilder refreshControl: @escaping (PostRefreshButton) -> RefreshControl = { (button: PostRefreshButton) -> PostRefreshButton in button },
          @ViewBuilder header: () -> Header) {
         _feed = State(initialValue: PostFeed(source: source, api: api))
         self.title = title; self.isRefreshingHeader = isRefreshingHeader
         self.columnWidth = columnWidth
+        self.canFollowMissingHashtag = canFollowMissingHashtag
         self.refreshHeader = refreshHeader; self.header = header()
         self.refreshControl = refreshControl
     }
@@ -52,7 +54,10 @@ struct PostListView<Header: View, RefreshControl: View>: View {
                     Text("Per i profili remoti l’elenco può essere incompleto.")
                 }
             }
-            if let message = feed.errorMessage {
+            if feed.hashtagNotFound && canFollowMissingHashtag {
+                Text("Il feed di questo hashtag non è ancora disponibile.")
+                    .foregroundStyle(.secondary)
+            } else if let message = feed.errorMessage {
                 VStack(alignment: .leading, spacing: 12) {
                     Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
                     if !feed.needsRestart {

@@ -36,6 +36,13 @@ public enum PostSource: Hashable, Sendable {
         }
         return items
     }
+    var isCollectionOrHashtag: Bool {
+        switch self {
+        case .collection, .hashtag: true
+        default: false
+        }
+    }
+
     func validate() throws {
         if case .person(let id) = self, UUID(uuidString: id) == nil {
             throw OpenBookError.message("Identificativo della persona non valido.")
@@ -54,6 +61,7 @@ public final class PostFeed {
     public private(set) var isLoading = false
     public private(set) var errorMessage: String?
     public private(set) var needsRestart = false
+    public private(set) var hashtagNotFound = false
     @ObservationIgnored private let api: APIClient
 
     public init(source: PostSource, api: APIClient = APIClient()) { self.source = source; self.api = api }
@@ -62,6 +70,7 @@ public final class PostFeed {
     public func load(reset: Bool, credentials: () async throws -> Credentials) async -> PostsPage? {
         guard !isLoading, reset || (timeline.hasNext && !needsRestart) else { return nil }
         isLoading = true
+        hashtagNotFound = false
         if !needsRestart { errorMessage = nil }
         defer { isLoading = false }
         do {
@@ -82,13 +91,14 @@ public final class PostFeed {
                     errorMessage = "Il feed è temporaneamente indisponibile."
                     return nil
                 }
-                if case .collection = source, status == 422, !reset {
+                if source.isCollectionOrHashtag, status == 422, !reset {
                     needsRestart = true
                     errorMessage = "Il riferimento per continuare non è più disponibile. Ricarica dall’inizio."
                     return nil
                 }
-                if case .hashtag(let tag) = source, [404, 405, 501].contains(status) {
+                if case .hashtag(let tag) = source, [404, 405, 410, 501].contains(status) {
                     timeline.clear()
+                    hashtagNotFound = status == 404
                     errorMessage = "Il feed di \(tag.title) non è disponibile su questa istanza."
                     return nil
                 }

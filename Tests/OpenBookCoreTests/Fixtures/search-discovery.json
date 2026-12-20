@@ -1,0 +1,16 @@
+{
+  "profiles": [
+    {
+      "personId": "01900000-0000-7000-8000-000000000001",
+      "personUsername": "alex",
+      "personDomain": "social.example",
+      "personName": "Alex Example"
+    }
+  ],
+  "hashtags": [
+    {
+      "hashtagName": "alexandra",
+      "followStatus": "none"
+    }
+  ]
+}

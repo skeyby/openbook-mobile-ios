@@ -17,12 +17,16 @@ Tutti i percorsi REST sotto `/rest/v1`; OAuth e discovery alla radice.
 | PATCH /me/notifications e /me/notifications/{notificationId} | Segna tutte o una notifica come letta con `notificationRead: true`, confermato da `204` |
 | GET /me/posts | Solo post propri pubblicati, paginazione per pubblicazione e after |
 | GET /persons/{personId} | Profilo navigabile da autore, risultati di ricerca, relazioni e richieste ricevute |
-| GET /search | Ricerca profili per nome, nome utente o handle, risultati per rilevanza senza paginazione |
+| GET /search | Ricerca unificata di profili e hashtag, senza paginazione |
 | GET /persons/{personId}/followers e /following | Liste con scroll infinito e cursore personId |
 | GET/PUT/DELETE /persons/{personId}/follow | Stato in uscita none/pending/accepted, segui e annullamento |
 | GET /me/follow-requests | Richieste ricevute dal solo account autenticato, scroll infinito |
 | PATCH/DELETE /me/follow-requests/{personId} | Approvazione con followStatus=accepted o rifiuto; solo 204 conferma |
 | GET /posts, GET /persons/{personId}/posts | Timeline/Mondo e post/condivisioni degli altri profili; Link validati per la sorgente |
+| GET /hashtags/{tag} | Dettaglio e seguito locale, anche senza post |
+| GET/PUT/DELETE /hashtags/{tag}/follow | Stato, seguito immediato e annullamento |
+| GET /me/hashtags | Hashtag seguiti in ordine alfabetico con `Link` |
+| GET /hashtags/trending | Classifica dell’istanza con conteggio di utilizzi |
 | GET /hashtags/{tag}/posts | Feed per hashtag da post, commenti e biografie, con paginazione per pubblicazione e `after` |
 | GET /me/collections e /persons/{personId}/collections | Collezioni proprie e del profilo, con appartenenza quando si passa un post o un profilo al selettore |
 | GET /collections/{collectionId}, /posts e /persons | Dettaglio, profili con stato del follow e feed dei post |
@@ -55,11 +59,15 @@ Il client mostra il messaggio in testo semplice fornito dal server. Le destinazi
 
 ## Feed hashtag
 
-GET `/hashtags/{tag}/posts` usa il nome canonico minuscolo senza `#` e richiede Bearer con scope `api`. Restituisce un array diretto dei post visibili già noti all’istanza in ordine di pubblicazione decrescente, con `postId` a parità di data. Il client chiede 20 post per pagina. Segue il `Link` originale dopo aver validato origine, tag, ordine, `after` e l’eventuale limite. Il contratto ammette `after`, `limit`, `sort` e `direction`. Il client termina su pagina vuota o cursore ripetuto. Un `422` sulla continuazione consente di ricaricare dall’inizio. Un array vuoto su `200` è un feed vuoto. Il `404` segnala un tag non disponibile e viene mostrato come errore.
+GET `/hashtags/{tag}/posts` usa il nome canonico minuscolo senza `#` e richiede Bearer con scope `api`. Restituisce un array diretto dei post visibili già noti all’istanza in ordine di pubblicazione decrescente, con `postId` a parità di data. Il client chiede 20 post per pagina. Segue il `Link` originale dopo aver validato origine, tag, ordine, `after` e l’eventuale limite. Il contratto ammette `after`, `limit`, `sort` e `direction`. Il client termina su pagina vuota o cursore ripetuto. Un `422` sulla continuazione consente di ricaricare dall’inizio. Un array vuoto su `200` è un feed vuoto. Il `404` segnala un feed non disponibile. Se il seguito del tag è supportato, la testata consente comunque di seguirlo.
 
-## Ricerca profili
+### Seguito e scoperta degli hashtag
 
-GET /search richiede Bearer con scope `api`, invia `q` e `type=profile` e decodifica l’array `profiles` di `PersonReference` in ordine di rilevanza. L’istanza stabilisce la lunghezza minima della ricerca, il limite di risultati e quali profili conosciuti sono visibili. L’avatar può essere assente. Non ci sono continuazioni né richieste condizionali. Un array vuoto indica zero corrispondenze. L’interfaccia distingue endpoint indisponibile (404/405/501), validazione del termine (422), limiti o guasti temporanei e rifiuti di accesso.
+GET /hashtags/{tag} restituisce il nome canonico e `followStatus`. Per il tag letterale trending il client usa `/hashtags/%23trending`. Se il dettaglio manca, GET /hashtags/{tag}/follow distingue un tag valido sconosciuto o un server con i soli endpoint di seguito da un server privo della funzionalità. PUT senza corpo accetta 200/201 con stato accepted, DELETE senza corpo richiede 204. Il seguito è una preferenza locale e il server include i post pubblici pertinenti nella timeline. GET /me/hashtags usa `limit=20`, `sort=hashtagName`, `direction=asc`. Il client valida il Link rispetto all’origine, ai parametri e al nome canonico dell’ultima voce. GET /hashtags/trending restituisce fino a 100 tag in ordine di utilizzi, senza paginazione. Il conteggio opzionale include post ed eventi nel periodo configurato dall’istanza.
+
+## Ricerca
+
+GET /search richiede Bearer con scope `api`. La ricerca libera invia `q` e mostra le sezioni `profiles` e `hashtags` restituite. Un termine che inizia con `#` invia anche `type=hashtag` e mostra solo i tag. Se un server precedente rifiuta il solo parametro `type` con 422, la sezione hashtag risulta indisponibile e può essere verificata nuovamente su richiesta. Gli errori riferiti al termine restano errori di validazione. Una sezione assente segnala una funzionalità non esposta e un array vuoto indica zero corrispondenze. La risoluzione delle menzioni usa ancora `type=profile`. L’istanza determina soglia minima e limite per sezione. L’interfaccia distingue errori di validazione, accesso, limiti e guasti temporanei. Non ci sono continuazioni né richieste condizionali.
 
 Toccando una menzione completa in un post, commento o biografia, il client cerca l’handle e richiede una corrispondenza esatta di nome utente e dominio, senza distinzione tra maiuscole e minuscole. La corrispondenza deve identificare un solo UUID, usato poi per caricare il profilo tramite `GET /persons/{personId}`. La ricerca opera sui profili visibili e conosciuti dall’istanza.
 

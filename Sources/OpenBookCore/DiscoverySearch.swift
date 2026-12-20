@@ -1,10 +1,31 @@
 import Foundation
 import Observation
 
+public struct DiscoveryResults: Decodable, Sendable {
+    public let profiles: [PersonReference]?
+    public let hashtags: [Hashtag]?
+
+    public init(profiles: [PersonReference]?, hashtags: [Hashtag]?) {
+        self.profiles = profiles
+        self.hashtags = hashtags
+    }
+
+    private enum CodingKeys: String, CodingKey { case profiles, hashtags }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        profiles = try values.decodeIfPresent([PersonReference].self, forKey: .profiles)
+        hashtags = try values.decodeIfPresent([Hashtag].self, forKey: .hashtags)
+        guard profiles != nil || hashtags != nil else {
+            throw DecodingError.dataCorruptedError(forKey: .profiles, in: values, debugDescription: "Missing search results")
+        }
+    }
+}
+
 @MainActor @Observable
-public final class ProfileSearch {
+public final class DiscoverySearch {
     public enum State {
-        case idle, loading, results([PersonReference]), unavailable, failure(String)
+        case idle, loading, results(DiscoveryResults), unavailable, failure(String)
     }
 
     public struct Request: Equatable, Sendable {
@@ -54,7 +75,7 @@ public final class ProfileSearch {
         state = .idle
     }
 
-    public func load(_ request: Request, lookup: (String) async throws -> [PersonReference]) async {
+    public func load(_ request: Request, lookup: (String) async throws -> DiscoveryResults) async {
         guard self.request == request else { return }
         defer { if self.request == request { self.request = nil } }
         do {
@@ -62,15 +83,19 @@ public final class ProfileSearch {
             try Task.checkCancellation()
             guard self.request == request else { return }
             state = .loading
-            let profiles = try await lookup(request.term)
+            let results = try await lookup(request.term)
             try Task.checkCancellation()
             guard self.request == request else { return }
-            state = .results(profiles)
+            if results.profiles == nil && results.hashtags == nil {
+                state = .unavailable
+            } else {
+                state = .results(results)
+            }
         } catch {
             guard self.request == request else { return }
             if Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled {
                 state = .idle
-            } else if case OpenBookError.http(let status, _) = error, [404, 405, 501].contains(status) {
+            } else if case OpenBookError.http(let status, _) = error, [404, 405, 410, 501].contains(status) {
                 state = .unavailable
             } else {
                 state = .failure(error.localizedDescription)
