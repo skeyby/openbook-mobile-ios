@@ -34,7 +34,7 @@ struct PostVideoView: View {
                     if let player, !fullscreen { VideoPlayer(player: player) }
                     if !ready {
                         if let preview = safeImageURL(media.mediaPreviewUrl), preview != url {
-                            AsyncImage(url: preview) { image in image.resizable().scaledToFit() }
+                            AsyncImage(url: preview) { image in image.resizable().allowedDynamicRange(.constrainedHigh).scaledToFit() }
                                 placeholder: { Color.black }
                                 .allowsHitTesting(false)
                         }

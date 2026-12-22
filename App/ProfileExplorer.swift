@@ -586,7 +586,7 @@ private struct ProfileHeader<Actions: View>: View {
                     .background {
                         GeometryReader { geometry in
                             AsyncImage(url: cover) { image in
-                                image.resizable().scaledToFill()
+                                image.resizable().allowedDynamicRange(.constrainedHigh).scaledToFill()
                             } placeholder: { Color.indigo.opacity(0.35) }
                             .frame(width: geometry.size.width, height: geometry.size.height)
                         }
@@ -703,7 +703,7 @@ struct Avatar: View {
     let url: URL?
     var size: CGFloat = 44
     var body: some View {
-        AsyncImage(url: safeImageURL(url)) { image in image.resizable().scaledToFill() } placeholder: {
+        AsyncImage(url: safeImageURL(url)) { image in image.resizable().allowedDynamicRange(.constrainedHigh).scaledToFill() } placeholder: {
             Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.secondary)
         }
         .frame(width: size, height: size).clipShape(Circle()).accessibilityHidden(true)

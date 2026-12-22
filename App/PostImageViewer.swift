@@ -82,7 +82,7 @@ struct PostImageViewer: View {
     }
 
     private func zoomableImage(_ image: Image, viewport: CGSize) -> some View {
-        image.resizable().scaledToFit()
+        image.resizable().allowedDynamicRange(.high).scaledToFit()
             .background {
                 GeometryReader { geometry in
                     Color.clear

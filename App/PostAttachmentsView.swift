@@ -17,7 +17,7 @@ struct PostAttachmentsView: View {
                         AsyncImage(url: preview) { phase in
                             switch phase {
                             case .success(let image):
-                                image.resizable()
+                                image.resizable().allowedDynamicRange(.constrainedHigh)
                                     .scaledToFit()
                                     .clipShape(RoundedRectangle(cornerRadius: 4))
                             case .failure: Label("Apri immagine", systemImage: "photo")

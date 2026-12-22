@@ -321,7 +321,7 @@ struct PrivateSharePreview: View {
             .overlay {
                 AsyncImage(url: url) { phase in
                     switch phase {
-                    case .success(let image): image.resizable().scaledToFill()
+                    case .success(let image): image.resizable().allowedDynamicRange(.constrainedHigh).scaledToFill()
                     case .failure: Image(systemName: "photo").foregroundStyle(.secondary)
                     default: ProgressView().controlSize(.small)
                     }
