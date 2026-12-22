@@ -701,9 +701,10 @@ public struct APIClient: Sendable {
     }
 
     // A 201 confirms local creation even when the response body is unreadable.
-    public func sendMessage(_ text: String, to recipient: MessageRecipient, credentials: Credentials) async throws -> PrivateMessage? {
+    public func sendMessage(_ text: String, to recipient: MessageRecipient, share: MessageShare? = nil,
+                            credentials: Credentials) async throws -> PrivateMessage? {
         let content = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !content.isEmpty, content.unicodeScalars.count <= 5000 else { throw MessageSendError.invalidText }
+        guard !content.isEmpty || share != nil, content.unicodeScalars.count <= 5000 else { throw MessageSendError.invalidText }
         let path: String
         switch recipient {
         case .person(let id): path = "/rest/v1/persons/\(id.uuidString.lowercased())/messages"
@@ -712,7 +713,11 @@ public struct APIClient: Sendable {
         var request = authorizedRequest(path: path, credentials: credentials)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["messageContent": content])
+        struct Payload: Encodable {
+            let messageContent: String?
+            let messageShare: MessageShare?
+        }
+        request.httpBody = try JSONEncoder().encode(Payload(messageContent: content.isEmpty ? nil : content, messageShare: share))
         do {
             let (data, reply) = try await response(request, validation: .privateMessage)
             guard reply.statusCode == 201 else { throw MessageSendError.uncertain }
@@ -820,6 +825,10 @@ public struct APIClient: Sendable {
             if validation == .locationPublication, response.statusCode == 422, let fields = problem?.errors?.keys, !fields.isEmpty,
                fields.allSatisfy({ $0 == "postAttributes" || $0 == "postAttributes.postLocation" || $0.hasPrefix("postAttributes.postLocation.") }) {
                 throw OpenBookError.http(422, "L’istanza non ha accettato la posizione. Disattiva «Aggiungi località al post» per pubblicare senza.")
+            }
+            if validation == .privateMessage, response.statusCode == 422,
+               let fields = problem?.errors?.keys, fields.contains(where: { $0 == "messageShare" || $0.hasPrefix("messageShare.") }) {
+                throw OpenBookError.http(422, "L’istanza non ha accettato la condivisione. Il messaggio non è stato inviato.")
             }
             if response.statusCode == 403, problem?.code == "emailVerificationRequired" {
                 if validation == .privateMessage {

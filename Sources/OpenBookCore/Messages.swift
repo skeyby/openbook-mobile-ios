@@ -26,22 +26,96 @@ public struct PrivateMessage: Decodable, Identifiable, Sendable {
     public let messageContent: String
     public let messagePublishedAt: String
     public let messageReceivedAt: String
-    public let messageShare: Share?
-
-    public struct Share: Decodable, Sendable {
-        public let shareType: String
-        public let hashtagName: String?
-    }
+    public let messageShare: MessageShare?
 
     public var attachmentLabel: String? {
-        switch messageShare?.shareType {
-        case "person": "Profilo condiviso"
-        case "post": "Post condiviso"
-        case "event": "Evento condiviso"
-        case "hashtag": messageShare?.hashtagName.map { "#\($0)" } ?? "Hashtag condiviso"
-        case nil: messageContent.isEmpty ? "Contenuto non disponibile" : nil
-        default: "Contenuto condiviso"
+        messageShare?.title ?? (messageContent.isEmpty ? "Contenuto non disponibile" : nil)
+    }
+}
+
+public enum MessageShare: Codable, Hashable, Sendable {
+    case person(UUID), post(UUID), event(UUID), hashtag(PostHashtag), unavailable
+
+    public var title: String {
+        switch self {
+        case .person: "Profilo condiviso"
+        case .post: "Post condiviso"
+        case .event: "Evento condiviso"
+        case .hashtag(let tag): tag.title
+        case .unavailable: "Contenuto non disponibile"
         }
+    }
+
+    private enum Key: CodingKey { case shareType, personId, postId, eventId, hashtagName }
+
+    public init(from decoder: Decoder) throws {
+        self = .unavailable
+        guard let fields = try? decoder.container(keyedBy: Key.self) else { return }
+        switch try? fields.decode(String.self, forKey: .shareType) {
+        case "person":
+            if let id = try? fields.decode(UUID.self, forKey: .personId) { self = .person(id) }
+        case "post":
+            if let id = try? fields.decode(UUID.self, forKey: .postId) { self = .post(id) }
+        case "event":
+            if let id = try? fields.decode(UUID.self, forKey: .eventId) { self = .event(id) }
+        case "hashtag":
+            if let name = try? fields.decode(String.self, forKey: .hashtagName),
+               let tag = PostHashtag(name), tag.name == name { self = .hashtag(tag) }
+        default: break
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var fields = encoder.container(keyedBy: Key.self)
+        let pair: (String, Key, String)
+        switch self {
+        case .person(let id): pair = ("person", .personId, id.uuidString.lowercased())
+        case .post(let id): pair = ("post", .postId, id.uuidString.lowercased())
+        case .event(let id): pair = ("event", .eventId, id.uuidString.lowercased())
+        case .hashtag(let tag): pair = ("hashtag", .hashtagName, tag.name)
+        case .unavailable: throw OpenBookError.message("Contenuto non disponibile.")
+        }
+        try fields.encode(pair.0, forKey: .shareType)
+        try fields.encode(pair.2, forKey: pair.1)
+    }
+}
+
+/// Keep protected content and its media out of the preview entirely.
+public struct SharedPostPreview: Sendable {
+    public let author: PersonReference
+    public let published: Date?
+    public let language: String?
+    public let body: Body
+
+    public enum Body: Sendable {
+        case warning(String)
+        case content(title: String?, excerpt: AttributedString, emojis: [String: URL]?, image: Media?, attachments: Int)
+    }
+
+    public init(_ post: Post) {
+        author = post.postAuthor
+        published = PostTimestamp.date(from: post.postPublishedAt)
+        language = post.postLanguage
+        if post.postCW {
+            let warning = post.postCWText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            body = .warning(warning.isEmpty ? "Avviso sul contenuto" : warning)
+            return
+        }
+        let media = post.postAttachments ?? []
+        body = .content(title: post.postName, excerpt: Self.excerpt(post.postContent),
+                        emojis: post.postCustomEmojis,
+                        image: media.first { $0.mediaMimeType.hasPrefix("image/") }, attachments: media.count)
+    }
+
+    /// The entire card is one navigation target, including inline links.
+    public static func excerpt(_ source: String) -> AttributedString {
+        var result = AttributedString()
+        for block in PostMarkdown(String(source.prefix(600))).blocks.prefix(4) {
+            if !result.characters.isEmpty { result.append(AttributedString("\n")) }
+            result.append(block.text)
+        }
+        result.link = nil
+        return result
     }
 }
 

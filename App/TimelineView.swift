@@ -81,7 +81,7 @@ struct TimelineView: View {
                     case .followRequests: FollowRequestsView()
                     case .notifications: NotificationsView()
                     case .messages: ConversationsView()
-                    case .messageSearch: MessageSearchView()
+                    case .messageSearch: MessageSearchView().modifier(BackNavigation())
                     case .newMessage(let contact):
                         NewMessageView(contact: contact, draft: store.messageDraft(for: .person(contact.id)))
                     case .conversation(let id, let focus):
@@ -361,6 +361,7 @@ struct PostRow: View {
     @State private var activeImage: PostImageSelection?
     @State private var confirmDelete = false
     @State private var showCollections = false
+    @State private var showPrivateShare = false
 
     var body: some View {
         let card = RoundedRectangle(cornerRadius: 16)
@@ -453,6 +454,9 @@ struct PostRow: View {
         .listRowSeparator(.hidden)
         .sheet(item: $activeEditor) { model in
             EditPostView(editor: model) { activeEditor = nil }
+        }
+        .sheet(isPresented: $showPrivateShare) {
+            if let id = UUID(uuidString: post.id) { PrivateShareSheet(share: .post(id)) }
         }
         .sheet(isPresented: $showCollections) { CollectionPicker(item: .post(post.id.lowercased())) }
         .imageViewer(selection: $activeImage)
@@ -560,8 +564,14 @@ struct PostRow: View {
                 .accessibilityLabel(comments.map { "\($0) commenti" } ?? "Contatore commenti da aggiornare")
         }
 
-        Button {
-            Task { await store.announces.toggle(post: post) { try await store.authorizedCredentials() } }
+        Menu {
+            Button(announces.announced ? "Annulla rilancio" : "Rilancia", systemImage: "arrow.2.squarepath") {
+                Task { await store.announces.toggle(post: post) { try await store.authorizedCredentials() } }
+            }
+            .disabled(!store.announces.canToggle(post: post) || store.announces.pending.contains(post.id) || store.management.pending.contains(post.id))
+            if post.postVisibility != "direct", UUID(uuidString: post.id) != nil, !store.conversations.messagingUnavailable {
+                Button("Invia in privato", systemImage: "envelope") { showPrivateShare = true }
+            }
         } label: {
             HStack(spacing: 6) {
                 if store.announces.pending.contains(post.id) { ProgressView().controlSize(.mini) }
@@ -571,10 +581,13 @@ struct PostRow: View {
             .frame(minWidth: 48, minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        #if os(macOS)
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        #endif
+        .menuIndicator(.hidden)
         .foregroundStyle(announces.announced ? Color.indigo : Color.secondary)
-        .disabled(!store.announces.canToggle(post: post) || store.announces.pending.contains(post.id) || store.management.pending.contains(post.id))
-        .accessibilityLabel(announces.announced ? "Annulla rilancio" : "Rilancia post")
+        .accessibilityLabel("Condividi post")
         .accessibilityValue(announces.count.map { "\($0) condivisioni" } ?? "Contatore da aggiornare")
 
         if post.postVisibility != "direct" {

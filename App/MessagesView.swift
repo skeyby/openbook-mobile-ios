@@ -151,6 +151,7 @@ struct ConversationView: View {
     @State private var confirmed: UUID?
     @State private var detailRevision = 0
     @State private var atBottom = true
+    @State private var rowHeights: [UUID: CGFloat] = [:]
     @State private var loadError: String?
     @State private var readError = false
     @State private var focusedMessage: UUID?
@@ -263,7 +264,7 @@ struct ConversationView: View {
                                     .font(.caption.weight(.medium)).foregroundStyle(.secondary)
                                     .padding(.vertical, 6)
                             }
-                            MessageBubble(content: message.messageContent, attachment: message.attachmentLabel,
+                            MessageBubble(content: message.messageContent, share: message.messageShare,
                                           publishedAt: message.messagePublishedAt, mine: message.messageAuthor.id.lowercased() == account)
                                 .equatable()
                                 .background {
@@ -282,6 +283,19 @@ struct ConversationView: View {
                 .coordinateSpace(name: "transcript")
                 .defaultScrollAnchor(.bottom)
                 .onPreferenceChange(VisibleMessages.self) { frames in
+                    // An asynchronous preview can grow after the initial scroll to the last row.
+                    // Keep the bottom anchored only if the reader was already there.
+                    let heights = frames.mapValues(\.height)
+                    let expanded = atBottom && heights.contains { id, height in
+                        guard let previous = rowHeights[id] else { return false }
+                        return height > previous + 1
+                    }
+                    if rowHeights != heights { rowHeights = heights }
+                    if expanded, active, !seeking, focusedMessage == nil,
+                       let last = history.messages.last, (frames[last.messageId]?.maxY ?? .infinity) > viewport.size.height + 1 {
+                        scrollToLatest += 1
+                        return
+                    }
                     updateVisibility(frames, height: viewport.size.height)
                 }
                 .onChange(of: focusedMessage) {
@@ -461,7 +475,7 @@ struct ConversationView: View {
 
 private struct MessageBubble: View, Equatable {
     let content: String
-    let attachment: String?
+    let share: MessageShare?
     let publishedAt: String
     let mine: Bool
 
@@ -469,9 +483,11 @@ private struct MessageBubble: View, Equatable {
         HStack {
             if mine { Spacer(minLength: 36) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
-                if !content.isEmpty { Text(content) }
-                if let label = attachment {
-                    Label(label, systemImage: "paperclip").font(.subheadline)
+                if !content.isEmpty { Text(content).textSelection(.enabled) }
+                if let share {
+                    PrivateSharePreview(share: share, interactive: true).id(share)
+                } else if content.isEmpty {
+                    Text("Contenuto non disponibile").font(.subheadline)
                 }
                 if let date = PostTimestamp.date(from: publishedAt) {
                     Text(date, style: .time).font(.caption2).opacity(0.85)
@@ -480,7 +496,6 @@ private struct MessageBubble: View, Equatable {
             .padding(.horizontal, 13).padding(.vertical, 9)
             .foregroundStyle(mine ? Color.white : Color.primary)
             .background(mine ? Color.indigo : Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 17))
-            .textSelection(.enabled)
             if !mine { Spacer(minLength: 36) }
         }
     }
@@ -554,13 +569,40 @@ struct MessageSearchView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(AppNavigation.self) private var navigation
     @State private var search = DiscoverySearch()
+    var select: ((MessageContact) -> Void)?
+
+    private func contacts(_ profiles: [PersonReference]) -> [MessageContact] {
+        var seen = Set<UUID>()
+        return profiles.compactMap { person in
+            guard let id = UUID(uuidString: person.id), person.id.lowercased() != store.currentPersonID?.lowercased(),
+                  seen.insert(id).inserted else { return nil }
+            return MessageContact(id: id, name: person.personName, handle: person.handle, avatar: person.personAvatar)
+        }
+    }
+
+    private func row(_ contact: MessageContact, canSend: Bool) -> some View {
+        Button {
+            if let select { select(contact) }
+            else { navigation.path.append(.newMessage(contact)) }
+        } label: { contact.label }
+        .buttonStyle(.plain)
+        .disabled(select != nil && !canSend)
+    }
 
     var body: some View {
         List {
             switch search.state {
             case .idle:
                 if search.request != nil { ProgressView() }
-                else { Text("Cerca una persona per nome o indirizzo.").foregroundStyle(.secondary) }
+                else if select != nil, let account = store.currentPersonID, !store.conversations.items.isEmpty {
+                    Section("Conversazioni recenti") {
+                        ForEach(store.conversations.items) { chat in
+                            if let person = chat.recipient(for: account), let id = UUID(uuidString: person.id) {
+                                row(MessageContact(id: id, name: person.personName, handle: person.handle, avatar: person.personAvatar), canSend: chat.conversationCanSend)
+                            }
+                        }
+                    }
+                } else { Text("Cerca una persona per nome o indirizzo.").foregroundStyle(.secondary) }
             case .loading: ProgressView()
             case .failure(let message):
                 Text(message)
@@ -568,24 +610,22 @@ struct MessageSearchView: View {
             case .unavailable:
                 Text("Ricerca non disponibile su questa istanza.")
             case .results(let result):
-                let contacts = (result.profiles ?? []).compactMap { person -> MessageContact? in
-                    guard let id = UUID(uuidString: person.id), person.id.lowercased() != store.currentPersonID?.lowercased() else { return nil }
-                    return MessageContact(id: id, name: person.personName, handle: person.handle, avatar: person.personAvatar)
-                }
+                let contacts = contacts(result.profiles ?? [])
                 if contacts.isEmpty {
                     ContentUnavailableView.search(text: search.query)
                 }
                 ForEach(contacts, id: \.id) { contact in
-                    Button { navigation.path.append(.newMessage(contact)) } label: { contact.label }
-                        .buttonStyle(.plain)
+                    let chat = store.conversations.items.first {
+                        $0.recipient(for: store.currentPersonID ?? "")?.id.lowercased() == contact.id.uuidString.lowercased()
+                    }
+                    row(contact, canSend: chat?.conversationCanSend ?? true)
                 }
             }
         }
         .listStyle(.plain)
         .frame(maxWidth: FeedLayout.columnWidth)
         .frame(maxWidth: .infinity)
-        .navigationTitle("Nuovo messaggio")
-        .modifier(BackNavigation())
+        .navigationTitle(select == nil ? "Nuovo messaggio" : "Invia in privato")
         .searchable(text: Binding(get: { search.query }, set: search.updateQuery), prompt: "Nome o @utente@istanza")
         .onSubmit(of: .search) { search.submit() }
         .task(id: search.request) {

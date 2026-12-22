@@ -33,12 +33,25 @@ private final class MessageTransport: URLProtocol, @unchecked Sendable {
             let message = try sampleMessage()
             if request.httpMethod == "POST" {
                 guard [chatPath + "/messages", "/rest/v1/persons/\(messageID)/messages"].contains(url.path),
-                      try body() == ["messageContent": "Ciao"] else { throw URLError(.badURL) }
+                      let payload = try body() else { throw URLError(.badURL) }
+                var expected: [String: Any] = ["messageContent": "Ciao"]
+                if mode == "tag" {
+                    expected = ["messageShare": ["shareType": "hashtag", "hashtagName": "photography"]]
+                } else if mode == "post" {
+                    expected["messageShare"] = ["shareType": "post", "postId": messageID]
+                } else if mode == "422" {
+                    expected["messageShare"] = ["shareType": "person", "personId": messageID]
+                }
+                guard payload.isEqual(to: expected) else { throw URLError(.badURL) }
                 status = Int(mode ?? "") ?? 201
-                data = mode == "empty" ? Data() : message
+                if mode == "422" {
+                    data = Data(#"{"errors":{"messageShare":["The shared item is unavailable."]}}"#.utf8)
+                } else {
+                    data = mode == "empty" ? Data() : message
+                }
             } else if url.path == chatPath || url.path == "/rest/v1/me/conversations" {
                 if request.httpMethod == "PATCH" {
-                    guard try body() == ["conversationLastReadMessageId": messageID] else { throw URLError(.badURL) }
+                    guard try body()?.isEqual(to: ["conversationLastReadMessageId": messageID]) == true else { throw URLError(.badURL) }
                 }
                 let object = try JSONSerialization.jsonObject(with: message) as! [String: Any]
                 let actor = object["messageAuthor"] as! [String: Any]
@@ -64,12 +77,12 @@ private final class MessageTransport: URLProtocol, @unchecked Sendable {
         } catch { client?.urlProtocol(self, didFailWithError: error) }
     }
 
-    private func body() throws -> [String: String]? {
-        if let data = request.httpBody { return try JSONDecoder().decode([String: String].self, from: data) }
+    private func body() throws -> NSDictionary? {
+        if let data = request.httpBody { return try JSONSerialization.jsonObject(with: data) as? NSDictionary }
         guard let stream = request.httpBodyStream else { return nil }
         stream.open()
         defer { stream.close() }
-        return try JSONSerialization.jsonObject(with: stream) as? [String: String]
+        return try JSONSerialization.jsonObject(with: stream) as? NSDictionary
     }
 }
 
@@ -112,6 +125,71 @@ private final class MessageTransport: URLProtocol, @unchecked Sendable {
         await #expect(throws: OpenBookError.self) { try await api("foreign").messages(chatID, page: .latest, credentials: auth) }
         let newer = try await client.messages(chatID, page: .newer(chatID), credentials: auth)
         #expect(newer.next?.query?.contains("after=") == true)
+    }
+
+    @Test func sharedPreviewHonorsContentWarning() throws {
+        let url = try #require(Bundle.module.url(forResource: "created-post", withExtension: "json", subdirectory: "Fixtures"))
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        json["postAttachments"] = [["mediaId": messageID, "mediaUrl": "https://example.org/full",
+                                    "mediaPreviewUrl": "https://example.org/thumb.webp", "mediaMimeType": "image/avif"]]
+        json["postContent"] = "[Foto](https://example.org) #gatti"
+        func preview() throws -> SharedPostPreview {
+            SharedPostPreview(try JSONDecoder().decode(Post.self, from: JSONSerialization.data(withJSONObject: json)))
+        }
+        guard case let .content(_, text, _, image, _) = try preview().body else {
+            Issue.record("Missing preview")
+            return
+        }
+        #expect(image?.mediaPreviewUrl.absoluteString == "https://example.org/thumb.webp")
+        #expect(String(text.characters) == "Foto #gatti")
+        #expect(text.runs.allSatisfy { $0.link == nil })
+        json["postCW"] = true
+        json["postCWText"] = "Spoiler"
+        guard case .warning("Spoiler") = try preview().body else {
+            Issue.record("Protected post exposed in preview")
+            return
+        }
+    }
+
+    @Test func sharesWithAndWithoutText() async throws {
+        let auth = try credentials()
+        let id = try #require(UUID(uuidString: messageID))
+        let tag = try #require(PostHashtag("#Photography"))
+        let sent = try await api("tag").sendMessage("  ", to: .person(id), share: .hashtag(tag), credentials: auth)
+        #expect(sent?.messageShare == .hashtag(tag))
+        _ = try await api("post").sendMessage(" Ciao ", to: .conversation(chatID), share: .post(id), credentials: auth)
+        for share in [MessageShare.person(id), .post(id), .event(id)] {
+            let data = try JSONEncoder().encode(share)
+            #expect(try JSONDecoder().decode(MessageShare.self, from: data) == share)
+        }
+    }
+
+    @Test func rejectedProfileShareIsDefinitive() async throws {
+        let id = try #require(UUID(uuidString: messageID))
+        do {
+            _ = try await api("422").sendMessage("Ciao", to: .conversation(chatID), share: .person(id), credentials: credentials())
+            Issue.record("Rejected share reported as delivered")
+        } catch OpenBookError.http(422, let reason) {
+            #expect(reason.contains("non è stato inviato"))
+        }
+    }
+
+    @Test func unusableSharesPreserveMessage() throws {
+        var json = try #require(JSONSerialization.jsonObject(with: sampleMessage()) as? [String: Any])
+        json["messageContent"] = "Leggi qui"
+        for value in ["future", "post", "person", "hashtag"] {
+            json["messageShare"] = ["shareType": value, "hashtagName": "invalid tag"]
+            let message = try JSONDecoder().decode(PrivateMessage.self, from: JSONSerialization.data(withJSONObject: json))
+            #expect(message.messageShare == .unavailable)
+            #expect(message.messageContent == "Leggi qui")
+        }
+        json.removeValue(forKey: "messageShare")
+        let plain = try JSONDecoder().decode(PrivateMessage.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(plain.attachmentLabel == nil)
+        json["messageContent"] = ""
+        let removed = try JSONDecoder().decode(PrivateMessage.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(removed.attachmentLabel == "Contenuto non disponibile")
+        #expect(throws: OpenBookError.self) { try JSONEncoder().encode(MessageShare.unavailable) }
     }
 
     @Test func sendOutcomes() async throws {

@@ -17,8 +17,8 @@ Tutti i percorsi REST sotto `/rest/v1`; OAuth e discovery alla radice.
 | PATCH /me/notifications e /me/notifications/{notificationId} | Segna tutte o una notifica come letta con `notificationRead: true`, confermato da `204` |
 | GET /me/conversations | Elenco paginato, anteprima e indicatore di messaggi non letti |
 | GET e PATCH /conversations/{conversationId} | Dettaglio, permesso di invio e conferma di lettura personale |
-| GET e POST /conversations/{conversationId}/messages | Storico bidirezionale e risposte testuali |
-| POST /persons/{personId}/messages | Primo invio dal profilo o dalla ricerca destinatario, apertura della conversazione restituita |
+| GET e POST /conversations/{conversationId}/messages | Storico bidirezionale, testo e condivisione di post, profili e hashtag |
+| POST /persons/{personId}/messages | Primo invio di testo o condivisione a una persona, anche dalla ricerca destinatario |
 | GET /me/posts | Solo post propri pubblicati, paginazione per pubblicazione e after |
 | GET /persons/{personId} | Profilo navigabile da autore, risultati di ricerca, relazioni e richieste ricevute |
 | GET /search | Ricerca unificata di profili e hashtag, senza paginazione |

@@ -366,6 +366,13 @@ struct PersonView: View {
             }
         }
         .navigationTitle(target == .mine ? "Il mio profilo" : "Profilo")
+        .toolbar {
+            if !store.conversations.messagingUnavailable {
+                ToolbarItem {
+                    if let person, let id = UUID(uuidString: person.id) { PrivateShareMenu(share: .person(id)) }
+                }
+            }
+        }
         .modifier(BackNavigation())
         .imageViewer(selection: $activeImage)
         .task(id: target) { _ = await load() }

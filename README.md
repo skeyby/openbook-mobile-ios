@@ -12,7 +12,7 @@ The project is in early development and follows an evolving, experimental REST A
 - Follow/unfollow, pending follow state, and approval or rejection of incoming follow requests.
 - Post details, likes and manual boosts, with shared state across screens.
 - Save posts and profiles to collections, and browse collections shared by other profiles.
-- Private conversations with recipient search, profile shortcuts, paginated history, text messages and read tracking.
+- Private conversations with recipient search, profile shortcuts, paginated history, text messages, private sharing of posts, profiles and hashtags, and read tracking.
 - Notifications with an unread badge, links to posts, comments, profiles and private messages, and individual or bulk read controls.
 - Paginated comments and nested replies, with Markdown, custom emoji and existing attachments; edit or delete your own comments.
 - Post creation with public, unlisted or followers-only visibility, optional location, photo/video/audio attachments, alternative descriptions and attachment ordering.

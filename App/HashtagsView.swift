@@ -35,6 +35,11 @@ struct HashtagDetailView: View {
         }
         .id(feedRevision)
         .navigationTitle("Hashtag")
+        .toolbar {
+            if !store.conversations.messagingUnavailable {
+                ToolbarItem { PrivateShareMenu(share: .hashtag(tag)) }
+            }
+        }
         .modifier(BackNavigation())
         .task {
             await store.hashtagFollows.load(tag, includeDetail: true) { try await store.authorizedCredentials() }
