@@ -12,6 +12,17 @@ import Testing
         #expect(try Instance("http://localhost:8000").url("/oauth/token").absoluteString == "http://localhost:8000/oauth/token")
     }
 
+    @Test func instanceDefaultsToHTTPS() throws {
+        #expect(try Instance("punk.kitchen").origin.absoluteString == "https://punk.kitchen")
+        #expect(try Instance(" PUNK.kitchen/ ").origin.absoluteString == "https://punk.kitchen")
+        #expect(try Instance("punk.kitchen:8443").url("/oauth/register").absoluteString == "https://punk.kitchen:8443/oauth/register")
+        #expect(try Instance("localhost:8000").origin.absoluteString == "https://localhost:8000")
+        for invalid in ["", "//punk.kitchen", "punk.kitchen/rest/v1", "user:secret@punk.kitchen",
+                        "punk.kitchen?token=secret", "punk.kitchen#login", "ftp://punk.kitchen"] {
+            #expect(throws: (any Error).self) { try Instance(invalid) }
+        }
+    }
+
     @Test func pkceRFC7636Vector() throws {
         #expect(OAuth.challenge(for: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
         let random = try OAuth.randomValue()

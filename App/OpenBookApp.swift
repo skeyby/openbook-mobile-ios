@@ -1,3 +1,4 @@
+import OpenBookCore
 import SwiftUI
 
 @main
@@ -39,7 +40,7 @@ struct RootView: View {
 
 struct ConnectView: View {
     @EnvironmentObject private var store: AppStore
-    @AppStorage("lastInstance") private var instance = ""
+    @State private var instance = (try? Instance(UserDefaults.standard.string(forKey: "lastInstance") ?? ""))?.origin.absoluteString ?? ""
 
     var body: some View {
         NavigationStack {
@@ -55,7 +56,7 @@ struct ConnectView: View {
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Indirizzo dell’istanza").font(.headline)
-                        TextField("https://social.example.org", text: $instance)
+                        TextField("social.example.org", text: $instance)
                             .textFieldStyle(.roundedBorder)
                             .autocorrectionDisabled()
                             #if os(iOS)

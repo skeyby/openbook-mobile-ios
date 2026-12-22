@@ -12,7 +12,8 @@ The project is in early development and follows an evolving, experimental REST A
 - Follow/unfollow, pending follow state, and approval or rejection of incoming follow requests.
 - Post details, likes and manual boosts, with shared state across screens.
 - Save posts and profiles to collections, and browse collections shared by other profiles.
-- Notifications with an unread badge, links to posts, comments and profiles, and individual or bulk read controls.
+- Private conversations with recipient search, profile shortcuts, paginated history, text messages and read tracking.
+- Notifications with an unread badge, links to posts, comments, profiles and private messages, and individual or bulk read controls.
 - Paginated comments and nested replies, with Markdown, custom emoji and existing attachments; edit or delete your own comments.
 - Post creation with public, unlisted or followers-only visibility, optional location, photo/video/audio attachments, alternative descriptions and attachment ordering.
 - Deferred video-publication status, foreground monitoring and cancellation when the server allows it; basic editing and deletion of your own posts.
@@ -34,7 +35,7 @@ Authentication uses the system browser with OAuth Authorization Code and PKCE. T
 1. Clone this repository and open `OpenBook.xcodeproj` in Xcode.
 2. Select the **OpenBook** scheme and an iPhone/iPad simulator, or **My Mac**.
 3. Run with **⌘R**. A simulator normally does not require a paid Apple Developer membership.
-4. Enter the instance origin, such as `https://social.example.org`, without an API path.
+4. Enter the instance address, such as `social.example.org`, without an API path. HTTPS is assumed when the scheme is omitted.
 5. Complete login and authorization in the system browser.
 
 For a physical device or distribution, configure your own Team, bundle identifier and signing settings in the OpenBook target. The checked-in project includes the maintainer's signing configuration; it does not include signing credentials or provisioning profiles. See [Identity and distribution](#identity-and-distribution) before changing the app identity.

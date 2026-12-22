@@ -9,5 +9,20 @@
       "postId": "01900000-0000-7000-8000-000000000002",
       "commentId": "01900000-0000-7000-8000-000000000003"
     }
+  },
+  {
+    "notificationId": "01900000-0000-7000-8000-000000000004",
+    "notificationType": "contentShared",
+    "notificationCreatedAt": "2026-11-30T08:30:00Z",
+    "notificationRead": false,
+    "notificationMessage": "Alex shared something with you privately.",
+    "notificationTarget": {
+      "conversationId": "01900000-0000-7000-8000-000000000005",
+      "messageId": "01900000-0000-7000-8000-000000000006"
+    },
+    "notificationShare": {
+      "shareType": "hashtag",
+      "hashtagName": "photography"
+    }
   }
 ]

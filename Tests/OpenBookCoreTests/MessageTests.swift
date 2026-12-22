@@ -1,0 +1,187 @@
+import Foundation
+import Observation
+import Testing
+@testable import OpenBookCore
+
+private let chatID = UUID(uuidString: "01900000-0000-7000-8000-000000000005")!
+private let messageID = "01900000-0000-7000-8000-000000000006"
+private let chatPath = "/rest/v1/conversations/\(chatID.uuidString.lowercased())"
+
+private func fixtureID(_ number: Int) -> String { String(format: "01900000-0000-7000-8000-%012d", number) }
+
+private func sampleMessage(_ number: Int = 6) throws -> Data {
+    let url = try #require(Bundle.module.url(forResource: "message", withExtension: "json", subdirectory: "Fixtures"))
+    let raw = try String(contentsOf: url, encoding: .utf8)
+    return Data(raw.replacingOccurrences(of: messageID, with: fixtureID(number)).utf8)
+}
+
+private final class MessageTransport: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        do {
+            let url = request.url!
+            let mode = request.value(forHTTPHeaderField: "X-Test")
+            guard url.host == "example.org", request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture" else {
+                throw URLError(.badURL)
+            }
+            var headers = [String: String]()
+            var status = 200
+            let data: Data
+            let message = try sampleMessage()
+            if request.httpMethod == "POST" {
+                guard [chatPath + "/messages", "/rest/v1/persons/\(messageID)/messages"].contains(url.path),
+                      try body() == ["messageContent": "Ciao"] else { throw URLError(.badURL) }
+                status = Int(mode ?? "") ?? 201
+                data = mode == "empty" ? Data() : message
+            } else if url.path == chatPath || url.path == "/rest/v1/me/conversations" {
+                if request.httpMethod == "PATCH" {
+                    guard try body() == ["conversationLastReadMessageId": messageID] else { throw URLError(.badURL) }
+                }
+                let object = try JSONSerialization.jsonObject(with: message) as! [String: Any]
+                let actor = object["messageAuthor"] as! [String: Any]
+                var me = actor
+                me["personId"] = fixtureID(1)
+                let chat: [String: Any] = [
+                    "conversationId": chatID.uuidString, "conversationType": "individual",
+                    "conversationParticipants": [actor, me], "conversationLastMessage": NSNull(),
+                    "conversationCanSend": false, "conversationUnread": false, "conversationLastReadMessageId": messageID
+                ]
+                if mode == "legacy" { status = 404 }
+                data = try JSONSerialization.data(withJSONObject: url.path == chatPath ? chat as Any : [chat])
+            } else if url.path == chatPath + "/messages" {
+                let key = url.query == nil ? "before" : "after"
+                let host = mode == "foreign" ? "https://other.example" : ""
+                headers["Link"] = "<\(host)\(url.path)?limit=20&\(key)=\(messageID)>; rel=\"next\""
+                data = Data("[".utf8) + message + Data("]".utf8)
+            } else { throw URLError(.badURL) }
+            let reply = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers)!
+            client?.urlProtocol(self, didReceive: reply, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch { client?.urlProtocol(self, didFailWithError: error) }
+    }
+
+    private func body() throws -> [String: String]? {
+        if let data = request.httpBody { return try JSONDecoder().decode([String: String].self, from: data) }
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        return try JSONSerialization.jsonObject(with: stream) as? [String: String]
+    }
+}
+
+@MainActor @Suite struct MessageTests {
+    private func api(_ mode: String = "") -> APIClient {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MessageTransport.self]
+        config.httpAdditionalHeaders = ["X-Test": mode]
+        return APIClient(session: URLSession(configuration: config))
+    }
+
+    private func credentials() throws -> Credentials {
+        let token = try JSONDecoder().decode(TokenResponse.self, from: Data(#"{"access_token":"fixture","token_type":"Bearer","expires_in":3600}"#.utf8))
+        return try Credentials(instance: Instance("https://example.org"), clientID: "test", token: token)
+    }
+
+    @Test func listDetailAndReadPosition() async throws {
+        let auth = try credentials()
+        let client = api()
+        let list = try await client.conversations(next: nil, credentials: auth)
+        let chat = try #require(list.items.first)
+        #expect(chat.recipient(for: fixtureID(1))?.personName == "Alex")
+        #expect(chat.recipient(for: fixtureID(9)) == nil)
+        #expect(chat.conversationLastMessage == nil)
+        let detail = try await client.conversation(chatID, credentials: auth)
+        #expect(!detail.conversationCanSend)
+        let read = try await client.conversation(chatID, readThrough: UUID(uuidString: messageID), credentials: auth)
+        #expect(read.conversationLastReadMessageId == UUID(uuidString: messageID))
+        await #expect(throws: OpenBookError.self) { try await api("legacy").conversations(next: nil, credentials: auth) }
+    }
+
+    @Test func validatesDirectionAndOrigin() async throws {
+        let auth = try credentials()
+        let client = api()
+        let page = try await client.messages(chatID, page: .latest, credentials: auth)
+        #expect(page.items.first?.attachmentLabel == "#photography")
+        let older = try #require(page.next)
+        #expect(older.query?.contains("before=") == true)
+        await #expect(throws: OpenBookError.self) { try await client.messages(chatID, page: .continuation(older), credentials: auth) }
+        await #expect(throws: OpenBookError.self) { try await api("foreign").messages(chatID, page: .latest, credentials: auth) }
+        let newer = try await client.messages(chatID, page: .newer(chatID), credentials: auth)
+        #expect(newer.next?.query?.contains("after=") == true)
+    }
+
+    @Test func sendOutcomes() async throws {
+        let auth = try credentials()
+        let recipient = MessageRecipient.conversation(chatID)
+        let sent = try await api().sendMessage(" Ciao ", to: .person(UUID(uuidString: messageID)!), credentials: auth)
+        #expect(sent?.messageConversationId == chatID)
+        let empty = try await api("empty").sendMessage("Ciao", to: recipient, credentials: auth)
+        #expect(empty == nil)
+        await #expect(throws: OpenBookError.self) { try await api("403").sendMessage("Ciao", to: recipient, credentials: auth) }
+        await #expect(throws: MessageSendError.uncertain) { try await api("503").sendMessage("Ciao", to: recipient, credentials: auth) }
+        for invalid in ["  ", String(repeating: "a", count: 5001)] {
+            await #expect(throws: MessageSendError.invalidText) { try await api().sendMessage(invalid, to: recipient, credentials: auth) }
+        }
+    }
+
+    @Test func silentPollSkipsEmptyAndDuplicateBatches() async throws {
+        let history = MessageHistory()
+        let first = try JSONDecoder().decode(PrivateMessage.self, from: sampleMessage(1))
+        await history.load { _ in CollectionPage(items: [first], next: nil) }
+        await confirmation("Un controllo senza novità non invalida la vista", expectedCount: 0) { changed in
+            withObservationTracking {
+                _ = history.messages
+                _ = history.loading
+                _ = history.error
+                _ = history.daySeparator(for: first)
+            } onChange: {
+                changed()
+            }
+            for batch in [[], [first]] {
+                await history.load(silent: true) { page in
+                    guard case .newer(let anchor) = page else { throw URLError(.badURL) }
+                    #expect(anchor == first.messageId)
+                    return CollectionPage(items: batch, next: nil)
+                }
+            }
+        }
+        #expect(history.messages.map(\.id) == [first.id])
+    }
+
+    @Test func clearedHistoryRejectsAnOlderResponse() async throws {
+        let history = MessageHistory()
+        let row = try JSONDecoder().decode(PrivateMessage.self, from: sampleMessage())
+        await history.load { _ in
+            history.clear()
+            return CollectionPage(items: [row], next: nil)
+        }
+        #expect(history.messages.isEmpty)
+    }
+
+    @Test func historyMergesBothDirectionsAndRestarts() async throws {
+        let history = MessageHistory()
+        let link = URL(string: "https://example.org/older")!
+        let rows = try (1...5).map { try JSONDecoder().decode(PrivateMessage.self, from: sampleMessage($0)) }
+        await history.load { _ in CollectionPage(items: [rows[1], rows[2]], next: link) }
+        await history.load(previous: true) { _ in CollectionPage(items: [rows[0], rows[1]], next: link) }
+        #expect(history.older == nil)
+        #expect(history.advancesReadPosition(to: rows[2].messageId, after: rows[1].messageId, account: fixtureID(1)))
+        #expect(!history.advancesReadPosition(to: rows[1].messageId, after: rows[2].messageId, account: fixtureID(1)))
+        #expect(!history.advancesReadPosition(to: rows[2].messageId, after: nil, account: rows[2].messageAuthor.id))
+        #expect(history.daySeparator(for: rows[0]) != nil)
+        #expect(history.daySeparator(for: rows[1]) == nil)
+        await history.load(silent: true) { page in
+            if case .newer = page { return CollectionPage(items: [rows[3]], next: link) }
+            return CollectionPage(items: [rows[3], rows[4]], next: link)
+        }
+        #expect(history.messages.map(\.id) == rows.map(\.id))
+        await history.load { _ in throw OpenBookError.http(422, "Cursore scaduto") }
+        #expect(history.needsRestart && history.messages.count == 5)
+        await history.load(restart: true) { _ in CollectionPage(items: [], next: nil) }
+        #expect(!history.needsRestart && history.messages.isEmpty)
+    }
+}

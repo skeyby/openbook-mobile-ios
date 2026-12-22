@@ -58,6 +58,8 @@ if args.record:
     (ROOT / 'Tests/OpenBookCoreTests/Fixtures/comment.json').write_text(json.dumps(comment, indent=2) + '\n')
     comments = spec['paths']['/posts/{postId}/comments']['get']['responses']['200']['content']['application/json']['example']
     (ROOT / 'Tests/OpenBookCoreTests/Fixtures/comments.json').write_text(json.dumps(comments, indent=2) + '\n')
+    message = spec['components']['schemas']['Message']['example']
+    (ROOT / 'Tests/OpenBookCoreTests/Fixtures/message.json').write_text(json.dumps(message, indent=2) + '\n')
     notifications = spec['paths']['/me/notifications']['get']['responses']['200']['content']['application/json']['example']
     (ROOT / 'Tests/OpenBookCoreTests/Fixtures/notifications.json').write_text(json.dumps(notifications, indent=2) + '\n')
     for schema, filename in [('NewComment', 'new-comment'), ('PatchComment', 'patch-comment')]:

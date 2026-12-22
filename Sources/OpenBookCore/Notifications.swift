@@ -5,15 +5,22 @@ public struct InboxNotification: Decodable, Identifiable, Sendable {
     public enum Destination: Decodable, Equatable, Sendable {
         case post(String, commentID: String?)
         case person(String)
+        case message(conversation: UUID, message: UUID)
 
-        private enum CodingKeys: String, CodingKey { case postId, commentId, personId }
+        private enum CodingKeys: String, CodingKey { case postId, commentId, personId, conversationId, messageId }
 
         public init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
             let post = try values.decodeIfPresent(UUID.self, forKey: .postId)
             let comment = try values.decodeIfPresent(UUID.self, forKey: .commentId)
             let person = try values.decodeIfPresent(UUID.self, forKey: .personId)
-            if let post, person == nil {
+            if values.contains(.conversationId) || values.contains(.messageId) {
+                guard post == nil, person == nil, comment == nil else {
+                    throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Ambiguous notification destination."))
+                }
+                self = .message(conversation: try values.decode(UUID.self, forKey: .conversationId),
+                                message: try values.decode(UUID.self, forKey: .messageId))
+            } else if let post, person == nil {
                 self = .post(post.uuidString.lowercased(), commentID: comment?.uuidString.lowercased())
             } else if let person, post == nil, comment == nil {
                 self = .person(person.uuidString.lowercased())
@@ -31,6 +38,21 @@ public struct InboxNotification: Decodable, Identifiable, Sendable {
     public let notificationMessage: String
     public let notificationActor: PersonReference?
     public let notificationTarget: Destination?
+
+    // A direct-message notification can be reused for a newer message.
+    fileprivate var readKey: String {
+        if case .message(_, let message) = notificationTarget { return id + "/" + message.uuidString }
+        return id
+    }
+
+    public var actorLabel: String? {
+        guard let actor = notificationActor else { return nil }
+        // Account moves can identify the sender by handle and name a second account.
+        if notificationMessage.contains(actor.handle) { return actor.handle }
+        let name = actor.personName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, notificationMessage.contains(name) else { return nil }
+        return name
+    }
 
     private enum CodingKeys: String, CodingKey {
         case notificationId, notificationType, notificationCreatedAt, notificationRead
@@ -79,7 +101,7 @@ public final class NotificationInbox {
     }
 
     public func isRead(_ notification: InboxNotification) -> Bool {
-        notification.notificationRead || confirmedRead.contains(notification.id)
+        notification.notificationRead || confirmedRead.contains(notification.readKey)
     }
 
     public func load(reset: Bool, credentials: () async throws -> Credentials) async {
@@ -148,20 +170,20 @@ public final class NotificationInbox {
 
     public func markRead(_ notification: InboxNotification, credentials: () async throws -> Credentials) async {
         guard !isRead(notification) else { return }
-        await markRead(id: notification.id, credentials: credentials)
+        await markRead(notification: notification, credentials: credentials)
     }
 
     public func markAllRead(credentials: () async throws -> Credentials) async {
-        await markRead(id: nil, credentials: credentials)
+        await markRead(notification: nil, credentials: credentials)
     }
 
-    private func markRead(id: String?, credentials: () async throws -> Credentials) async {
+    private func markRead(notification: InboxNotification?, credentials: () async throws -> Credentials) async {
         let session = generation
-        guard await acknowledgeRead(id: id, credentials: credentials), session == generation else { return }
+        guard await acknowledgeRead(notification: notification, credentials: credentials), session == generation else { return }
         await refreshCount(replacing: true, credentials: credentials)
     }
 
-    private func acknowledgeRead(id: String?, credentials: () async throws -> Credentials) async -> Bool {
+    private func acknowledgeRead(notification: InboxNotification?, credentials: () async throws -> Credentials) async -> Bool {
         guard !isMarkingRead else { return false }
         let session = generation
         isMarkingRead = true
@@ -170,12 +192,12 @@ public final class NotificationInbox {
         do {
             let auth = try await credentials()
             try check(session)
-            try await api.markNotificationsRead(id: id, credentials: auth)
+            try await api.markNotificationsRead(id: notification?.id, credentials: auth)
             guard session == generation else { return false }
-            if let id { confirmedRead.insert(id) }
+            if let notification { confirmedRead.insert(notification.readKey) }
             else {
                 readRevision += 1
-                confirmedRead.formUnion(pages.items.map(\.id))
+                confirmedRead.formUnion(pages.items.map(\.readKey))
                 unreadCount = 0
             }
             return true

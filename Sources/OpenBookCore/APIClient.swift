@@ -657,6 +657,75 @@ public struct APIClient: Sendable {
         }
     }
 
+    public func conversations(next: URL?, credentials: Credentials) async throws -> CollectionPage<Conversation> {
+        try await loadUUIDPage(path: "/rest/v1/me/conversations", filter: nil, next: next, credentials: credentials)
+    }
+
+    public func conversation(_ id: UUID, readThrough: UUID? = nil, credentials: Credentials) async throws -> Conversation {
+        var request = authorizedRequest(path: "/rest/v1/conversations/\(id.uuidString.lowercased())", credentials: credentials)
+        if let readThrough {
+            request.httpMethod = "PATCH"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(["conversationLastReadMessageId": readThrough.uuidString.lowercased()])
+        }
+        let (value, _): (Conversation, HTTPURLResponse) = try await decode(request)
+        guard value.conversationId == id else { throw OpenBookError.message("Conversazione non valida.") }
+        return value
+    }
+
+    public func messages(_ id: UUID, page: MessagePage, credentials: Credentials) async throws -> CollectionPage<PrivateMessage> {
+        let path = "/rest/v1/conversations/\(id.uuidString.lowercased())/messages"
+        var request = authorizedRequest(path: path, credentials: credentials)
+        let cursor: String
+        switch page {
+        case .latest: cursor = "before"
+        case .newer(let anchor):
+            cursor = "after"
+            request = authorizedRequest(path: path, query: [URLQueryItem(name: cursor, value: anchor.uuidString.lowercased())],
+                                        credentials: credentials)
+        case .older(let link), .continuation(let link):
+            if case .older = page { cursor = "before" } else { cursor = "after" }
+            try validateUUIDPage(link, path: path, filter: nil, instance: credentials.instance, cursor: cursor)
+            request.url = link
+        }
+        let (items, reply): ([PrivateMessage], HTTPURLResponse) = try await decode(request)
+        guard items.allSatisfy({ $0.messageConversationId == id }) else {
+            throw OpenBookError.message("Messaggi di una conversazione diversa.")
+        }
+        let next = try items.isEmpty ? nil : nextLink(reply, relativeTo: request.url)
+        if let next {
+            try validateUUIDPage(next, path: path, filter: nil, instance: credentials.instance, cursor: cursor)
+            try validateUUIDAnchor(next, lastID: cursor == "before" ? items.first?.id : items.last?.id, cursor: cursor)
+        }
+        return CollectionPage(items: items, next: next)
+    }
+
+    // A 201 confirms local creation even when the response body is unreadable.
+    public func sendMessage(_ text: String, to recipient: MessageRecipient, credentials: Credentials) async throws -> PrivateMessage? {
+        let content = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !content.isEmpty, content.unicodeScalars.count <= 5000 else { throw MessageSendError.invalidText }
+        let path: String
+        switch recipient {
+        case .person(let id): path = "/rest/v1/persons/\(id.uuidString.lowercased())/messages"
+        case .conversation(let id): path = "/rest/v1/conversations/\(id.uuidString.lowercased())/messages"
+        }
+        var request = authorizedRequest(path: path, credentials: credentials)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["messageContent": content])
+        do {
+            let (data, reply) = try await response(request, validation: .privateMessage)
+            guard reply.statusCode == 201 else { throw MessageSendError.uncertain }
+            let message = try? JSONDecoder().decode(PrivateMessage.self, from: data)
+            if case .conversation(let id) = recipient, message?.messageConversationId != id { return nil }
+            return message
+        } catch OpenBookError.http(let status, let reason) where (400...499).contains(status) {
+            throw OpenBookError.http(status, reason)
+        } catch {
+            throw MessageSendError.uncertain
+        }
+    }
+
     private func loadUUIDPage<Item: Decodable & Identifiable & Sendable>(
         path: String, filter: URLQueryItem?, next: URL?, credentials: Credentials
     ) async throws -> CollectionPage<Item> where Item.ID == String {
@@ -676,30 +745,30 @@ public struct APIClient: Sendable {
         return CollectionPage(items: items, next: link)
     }
 
-    private func validateUUIDPage(_ link: URL, path: String, filter: URLQueryItem?, instance: Instance) throws {
+    private func validateUUIDPage(_ link: URL, path: String, filter: URLQueryItem?, instance: Instance, cursor: String = "after") throws {
         let origin = instance.origin
         let port = origin.scheme == "https" ? 443 : 80
         let parts = URLComponents(url: link, resolvingAgainstBaseURL: false)
         let query = parts?.queryItems ?? []
         let keys = Set(query.map(\.name))
-        var allowedKeys: Set<String> = ["after", "limit"]
+        var allowedKeys: Set<String> = [cursor, "limit"]
         if let filter { allowedKeys.insert(filter.name) }
-        let after = query.first { $0.name == "after" }?.value
+        let anchor = query.first { $0.name == cursor }?.value
         let limit = query.first { $0.name == "limit" }
         guard link.scheme == origin.scheme, link.host == origin.host,
               (link.port ?? port) == (origin.port ?? port),
               link.user == nil, link.password == nil, link.fragment == nil, parts?.percentEncodedPath == path,
               keys.count == query.count, keys.isSubset(of: allowedKeys),
-              after.flatMap(UUID.init(uuidString:)) != nil,
+              anchor.flatMap(UUID.init(uuidString:)) != nil,
               limit.map({ $0.value.flatMap(Int.init).map { (1...100).contains($0) } ?? false }) ?? true,
               filter.map({ query.contains($0) }) ?? true else {
             throw OpenBookError.message("La pagina successiva non appartiene alla lista richiesta. Ricarica dall’inizio.")
         }
     }
 
-    private func validateUUIDAnchor(_ link: URL, lastID: String?) throws {
-        let after = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "after" }?.value
-        guard let lastID, after?.lowercased() == lastID.lowercased() else {
+    private func validateUUIDAnchor(_ link: URL, lastID: String?, cursor: String = "after") throws {
+        let anchor = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == cursor }?.value
+        guard let lastID, anchor?.lowercased() == lastID.lowercased() else {
             throw OpenBookError.message("Il riferimento della pagina successiva non corrisponde all’ultima voce. Ricarica dall’inizio.")
         }
     }
@@ -716,7 +785,7 @@ public struct APIClient: Sendable {
     }
 
     private enum ValidationContext {
-        case standard, locationPublication, hashtagSearch
+        case standard, locationPublication, hashtagSearch, privateMessage
     }
 
     private enum SearchCapabilityError: Error {
@@ -753,6 +822,9 @@ public struct APIClient: Sendable {
                 throw OpenBookError.http(422, "L’istanza non ha accettato la posizione. Disattiva «Aggiungi località al post» per pubblicare senza.")
             }
             if response.statusCode == 403, problem?.code == "emailVerificationRequired" {
+                if validation == .privateMessage {
+                    throw OpenBookError.http(403, "Verifica il tuo indirizzo email sul sito dell’istanza prima di inviare messaggi.")
+                }
                 throw OpenBookError.http(403, "Verifica il tuo indirizzo email sul sito dell’istanza prima di pubblicare post o commenti. Dopo la verifica puoi riprovare senza accedere nuovamente.")
             }
             if tokenExchange, [400, 401].contains(response.statusCode) {

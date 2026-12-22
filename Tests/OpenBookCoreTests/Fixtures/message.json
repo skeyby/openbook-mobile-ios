@@ -1,0 +1,17 @@
+{
+  "messageId": "01900000-0000-7000-8000-000000000006",
+  "messageConversationId": "01900000-0000-7000-8000-000000000005",
+  "messageAuthor": {
+    "personId": "01900000-0000-7000-8000-000000000007",
+    "personUsername": "alex",
+    "personDomain": "social.example",
+    "personName": "Alex"
+  },
+  "messageContent": "",
+  "messageShare": {
+    "shareType": "hashtag",
+    "hashtagName": "photography"
+  },
+  "messagePublishedAt": "2026-11-30T08:30:00Z",
+  "messageReceivedAt": "2026-11-30T08:30:00Z"
+}

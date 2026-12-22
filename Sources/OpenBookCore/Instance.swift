@@ -4,12 +4,14 @@ public struct Instance: Codable, Hashable, Sendable {
     public let origin: URL
 
     public init(_ input: String) throws {
-        guard var parts = URLComponents(string: input.trimmingCharacters(in: .whitespacesAndNewlines)),
+        let address = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let absoluteAddress = address.contains("://") ? address : "https://\(address)"
+        guard var parts = URLComponents(string: absoluteAddress),
               let host = parts.host, !host.isEmpty,
               parts.user == nil, parts.password == nil,
               parts.query == nil, parts.fragment == nil,
               parts.path.isEmpty || parts.path == "/" else {
-            throw OpenBookError.message("Inserisci l’indirizzo dell’istanza, per esempio https://social.example.org, senza percorsi.")
+            throw OpenBookError.message("Inserisci l’indirizzo dell’istanza, per esempio social.example.org, senza percorsi.")
         }
         let scheme = parts.scheme?.lowercased()
         let loopback = ["localhost", "127.0.0.1", "[::1]", "::1"].contains(host.lowercased())

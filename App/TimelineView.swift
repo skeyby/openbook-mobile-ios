@@ -7,6 +7,7 @@ import UIKit
 struct TimelineView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.displayScale) private var displayScale
     #if os(iOS)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #endif
@@ -79,6 +80,12 @@ struct TimelineView: View {
                     case .myProfile: PersonView(target: .mine)
                     case .followRequests: FollowRequestsView()
                     case .notifications: NotificationsView()
+                    case .messages: ConversationsView()
+                    case .messageSearch: MessageSearchView()
+                    case .newMessage(let contact):
+                        NewMessageView(contact: contact, draft: store.messageDraft(for: .person(contact.id)))
+                    case .conversation(let id, let focus):
+                        ConversationView(id: id, focus: focus, draft: store.messageDraft(for: .conversation(id)))
                     case .myCollections: MyCollectionsView()
                     case .collection(let id): CollectionDetailView(collectionID: id)
                     case .person(let id): PersonView(target: .id(id))
@@ -220,9 +227,29 @@ struct TimelineView: View {
         }
     }
 
-    private func accountMenu(@ViewBuilder refreshButton: () -> some View) -> some View {
+    private func accountMenu(@ViewBuilder refreshButton: @escaping () -> some View) -> some View {
+        AsyncImage(url: safeImageURL(store.currentPersonAvatar)) { phase in
+            accountMenu(avatar: phase.image, refreshButton: refreshButton)
+        }
+    }
+
+    // Native menus need a finished Image, including the circular crop.
+    private func profileIcon(_ avatar: Image?) -> Image {
+        let fallback = Image(systemName: "person.crop.circle")
+        guard let avatar else { return fallback }
+        let renderer = ImageRenderer(content: avatar.resizable().scaledToFill()
+            .frame(width: 20, height: 20).clipShape(Circle()))
+        renderer.scale = displayScale
+        guard let image = renderer.cgImage else { return fallback }
+        return Image(decorative: image, scale: displayScale).renderingMode(.original)
+    }
+
+    private func accountMenu(avatar: Image?, @ViewBuilder refreshButton: () -> some View) -> some View {
         Menu {
-            Button("Il mio profilo", systemImage: "person.crop.circle") { navigation.path.append(.myProfile) }
+            Button { navigation.path.append(.myProfile) } label: {
+                Label { Text("Il mio profilo") } icon: { profileIcon(avatar) }
+            }
+            Button("Messaggi", systemImage: "envelope") { navigation.path.append(.messages) }
             Button("Cerca", systemImage: "magnifyingglass") { presentSearch(autofocus: true) }
                 .accessibilityIdentifier("profile-search-button")
             Button("Hashtag", systemImage: "number") { navigation.path.append(.hashtags) }
@@ -238,7 +265,13 @@ struct TimelineView: View {
             }
             Divider()
             Button(store.requiresReauthentication ? "Accedi di nuovo" : "Scollega istanza", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmDisconnect = true }
-        } label: { Label("Menu account", systemImage: "line.3.horizontal") }
+        } label: {
+            (avatar ?? Image(systemName: "person.crop.circle.fill"))
+                .resizable().scaledToFill()
+                .frame(width: 28, height: 28).clipShape(Circle())
+        }
+        .accessibilityLabel("Menu account")
+        .help("Menu account")
         #if os(macOS)
         .popover(isPresented: Binding(get: { isSearchPresented }, set: { presented in
             if !presented { closeSearch() }

@@ -20,12 +20,37 @@ final class AppStore: ObservableObject {
     let incomingFollowRequests = IncomingFollowRequests()
     let collectionMembership = CollectionMembership()
     let notificationInbox = NotificationInbox()
-    @Published private(set) var currentPersonID: String?
+    @Published private var account: (id: String, avatar: URL?)?
+    var currentPersonID: String? { account?.id }
+    var currentPersonAvatar: URL? { account?.avatar }
     @Published private(set) var identityError: String?
     @Published private(set) var instanceMetadata: InstanceMetadata?
     @Published private(set) var instanceMetadataError: String?
     private var instanceMetadataRevision = 0
     private var isLoadingInstance = false
+    private(set) var conversations = CollectionPages<Conversation>()
+    private var chatIDs: [UUID: UUID] = [:]
+
+    func rememberConversation(_ id: UUID, with person: UUID) {
+        chatIDs[person] = id
+    }
+
+    func knownConversation(with person: UUID) -> UUID? {
+        guard let account = currentPersonID else { return nil }
+        return conversations.items.first {
+            $0.recipient(for: account)?.id.lowercased() == person.uuidString.lowercased()
+        }?.conversationId ?? chatIDs[person]
+    }
+
+    private var messageDrafts: [MessageRecipient: MessageDraft] = [:]
+
+    func messageDraft(for id: MessageRecipient) -> MessageDraft {
+        if let existing = messageDrafts[id] { return existing }
+        let draft = MessageDraft()
+        messageDrafts[id] = draft
+        return draft
+    }
+
     private var sessionGeneration = 0
     var sessionRevision: Int { sessionGeneration }
     private let keychain = KeychainStore()
@@ -43,6 +68,7 @@ final class AppStore: ObservableObject {
         defer { isConnecting = false }
         do {
             let instance = try Instance(input)
+            UserDefaults.standard.set(instance.origin.absoluteString, forKey: "lastInstance")
             let key = "oauth.client.\(instance.origin.absoluteString)"
             let clientID: String
             if let stored = UserDefaults.standard.string(forKey: key) { clientID = stored }
@@ -73,11 +99,14 @@ final class AppStore: ObservableObject {
             incomingFollowRequests.reset()
             collectionMembership.reset()
             notificationInbox.reset()
+            messageDrafts.removeAll()
+            chatIDs.removeAll()
+            conversations = CollectionPages()
             sessionGeneration += 1
             instanceMetadata = nil
             instanceMetadataError = nil
             isLoadingInstance = false
-            currentPersonID = nil
+            account = nil
             identityError = nil
             self.credentials = credentials
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
@@ -100,11 +129,14 @@ final class AppStore: ObservableObject {
             incomingFollowRequests.reset()
             collectionMembership.reset()
             notificationInbox.reset()
+            messageDrafts.removeAll()
+            chatIDs.removeAll()
+            conversations = CollectionPages()
             sessionGeneration += 1
             instanceMetadata = nil
             instanceMetadataError = nil
             isLoadingInstance = false
-            currentPersonID = nil
+            account = nil
             identityError = nil
             credentials = nil
         } catch { errorMessage = error.localizedDescription }
@@ -149,6 +181,11 @@ final class AppStore: ObservableObject {
         }
     }
 
+    func updateAccount(_ person: Person) {
+        account = (person.id, person.personProfile.personAvatar)
+        identityError = nil
+    }
+
     func loadCurrentPerson() async {
         guard currentPersonID == nil else { return }
         let generation = sessionGeneration
@@ -157,8 +194,8 @@ final class AppStore: ObservableObject {
             let person = try await api.me(credentials: credentials).myPerson
             try Task.checkCancellation()
             guard generation == sessionGeneration else { return }
-            currentPersonID = person.id
-            identityError = nil
+            guard account == nil else { return }
+            updateAccount(person)
         } catch {
             if generation == sessionGeneration, currentPersonID == nil, !Task.isCancelled {
                 identityError = error.localizedDescription

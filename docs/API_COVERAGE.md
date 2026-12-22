@@ -15,6 +15,10 @@ Tutti i percorsi REST sotto `/rest/v1`; OAuth e discovery alla radice.
 | GET /me | Identità autenticata e presentazione del proprio profilo |
 | GET /me/notifications e /me/notifications/unread-count | Lista paginata e contatore delle notifiche non lette |
 | PATCH /me/notifications e /me/notifications/{notificationId} | Segna tutte o una notifica come letta con `notificationRead: true`, confermato da `204` |
+| GET /me/conversations | Elenco paginato, anteprima e indicatore di messaggi non letti |
+| GET e PATCH /conversations/{conversationId} | Dettaglio, permesso di invio e conferma di lettura personale |
+| GET e POST /conversations/{conversationId}/messages | Storico bidirezionale e risposte testuali |
+| POST /persons/{personId}/messages | Primo invio dal profilo o dalla ricerca destinatario, apertura della conversazione restituita |
 | GET /me/posts | Solo post propri pubblicati, paginazione per pubblicazione e after |
 | GET /persons/{personId} | Profilo navigabile da autore, risultati di ricerca, relazioni e richieste ricevute |
 | GET /search | Ricerca unificata di profili e hashtag, senza paginazione |
@@ -55,7 +59,7 @@ Tutti i percorsi REST sotto `/rest/v1`; OAuth e discovery alla radice.
 
 La campanella compare dopo un conteggio valido. Le istanze precedenti continuano a mostrare la home anche se il conteggio manca. Il controllo si ripete ogni 60 secondi mentre l’app è attiva e il server espone l’endpoint. Aggiornare la home o tornare in primo piano permette di rilevare un upgrade. La lista parte con `limit=20` e segue il `Link rel="next"` validando origine, percorso e l’UUID `after` dell’ultima notifica. Un cursore scaduto (`422`) permette di ripartire dalla prima pagina. Aprire la lista conserva lo stato di lettura. Il contatore viene riletto dopo una scrittura confermata, senza ripetere scritture fallite.
 
-Il client mostra il messaggio in testo semplice fornito dal server. Le destinazioni note aprono post o profili, oppure evidenziano il commento indicato nel relativo post. Una voce priva di destinazione si può comunque segnare come letta. Lo stato fa parte della sessione corrente.
+Il client mostra il messaggio in testo semplice fornito dal server. Le destinazioni note aprono post, profili, commenti o messaggi nella rispettiva conversazione. Una voce priva di destinazione si può comunque segnare come letta. Lo stato fa parte della sessione corrente.
 
 ## Feed hashtag
 

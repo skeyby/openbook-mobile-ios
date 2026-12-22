@@ -264,6 +264,7 @@ struct SearchPanel: View {
 }
 
 struct PersonView: View {
+    @Environment(AppNavigation.self) private var navigation
     enum Target: Hashable {
         case mine, id(String), mention(PostMention)
     }
@@ -275,6 +276,8 @@ struct PersonView: View {
     @State private var isLoading = false
     @State private var activeImage: PostImageSelection?
     @State private var showCollections = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var confirmFollowRemoval = false
     @State private var profileCollections = CollectionPages<SavedCollection>()
 
     private var profileRowInsets: EdgeInsets? {
@@ -370,36 +373,40 @@ struct PersonView: View {
 
     @ViewBuilder
     private func profileActions(for person: Person) -> some View {
-        if target == .mine || store.currentPersonID?.lowercased() == person.id.lowercased() {
-            saveProfileButton(for: person)
-        } else {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 8) {
-                    followControl(for: person)
-                    saveProfileButton(for: person)
+        let id = person.id.lowercased()
+        let ownProfile = target == .mine || store.currentPersonID?.lowercased() == id
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
+        layout {
+            if !ownProfile {
+                followControl(id: id)
+                if person.personStatus == "active", store.currentPersonID != nil,
+                   let recipientID = UUID(uuidString: id), !store.conversations.messagingUnavailable {
+                    ProfileAction("Messaggio", icon: "envelope") {
+                        let contact = MessageContact(id: recipientID, name: person.personProfile.personName,
+                                                     handle: person.handle, avatar: person.personProfile.personAvatar)
+                        navigation.path.append(.newMessage(contact))
+                    }
                 }
-                .fixedSize()
-                VStack(alignment: .leading, spacing: 8) {
-                    followControl(for: person)
-                    saveProfileButton(for: person)
-                }
-                .fixedSize(horizontal: false, vertical: true)
+            }
+            if person.personStatus == "active" {
+                ProfileAction("Salva", icon: "bookmark") { showCollections = true }
+                    .accessibilityLabel("Salva profilo in una collezione")
+                    .accessibilityIdentifier("profile-save-button")
             }
         }
-    }
+        .frame(maxWidth: 324)
+        .frame(maxWidth: .infinity)
 
-    @ViewBuilder
-    private func saveProfileButton(for person: Person) -> some View {
-        if person.personStatus == "active" {
-            Button {
-                showCollections = true
-            } label: {
-                Label("Salva profilo", systemImage: "bookmark")
-                    .labelStyle(.titleAndIcon)
+        if !ownProfile {
+            if let error = store.follows.errors[id] {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            } else if store.currentPersonID == nil {
+                Text("Identità dell’account non disponibile").font(.caption).foregroundStyle(.secondary)
+            } else if store.follows.states[id]?.status == nil && !store.follows.pending.contains(id) {
+                Text("Stato del segui non disponibile").font(.caption).foregroundStyle(.secondary)
             }
-            .buttonStyle(.bordered)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("profile-save-button")
         }
     }
 
@@ -416,50 +423,55 @@ struct PersonView: View {
     }
 
     @ViewBuilder
-    private func followControl(for person: Person) -> some View {
-        if let ownID = store.currentPersonID {
-            if ownID.lowercased() != person.id.lowercased() {
-                let id = person.id.lowercased()
-                VStack(alignment: .leading, spacing: 8) {
-                    if store.follows.pending.contains(id) {
-                        ProgressView("Aggiornamento segui…")
-                    }
-                    if let status = store.follows.states[id]?.status {
-                        Button {
-                            Task {
-                                if await store.follows.toggle(personID: id, currentPersonID: store.currentPersonID,
-                                                              credentials: { try await store.authorizedCredentials() }) {
-                                    _ = await load()
-                                }
-                            }
-                        } label: {
-                            Group {
-                                switch status {
-                                case .none: Label("Segui", systemImage: "person.badge.plus")
-                                case .pending: Label("Richiesta inviata · Annulla", systemImage: "clock")
-                                case .accepted: Label("Segui già · Non seguire più", systemImage: "person.crop.circle.badge.checkmark")
-                                }
-                            }
-                            .labelStyle(.titleAndIcon)
-                        }
-                        .buttonStyle(.bordered)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .disabled(store.follows.pending.contains(id) || isLoading)
-                        .accessibilityIdentifier("profile-follow-button")
-                    } else if !store.follows.pending.contains(id) {
-                        Text("Stato del segui non disponibile").font(.caption).foregroundStyle(.secondary)
-                        Button("Aggiorna stato segui") {
-                            Task { await store.follows.load(personID: id) { try await store.authorizedCredentials() } }
-                        }.disabled(isLoading)
-                    }
-                    if let message = store.follows.errors[id] {
-                        Text(message).font(.footnote).foregroundStyle(.red)
-                    }
+    private func followControl(id: String) -> some View {
+        if store.follows.pending.contains(id) {
+            VStack(spacing: 5) {
+                ProgressView().controlSize(.small).frame(width: 44, height: 44)
+                Text("Aggiorno…").font(.caption)
+            }
+            .frame(maxWidth: .infinity)
+        } else if store.currentPersonID == nil {
+            ProfileAction("Ricarica", icon: "arrow.clockwise") { Task { _ = await load() } }
+                .disabled(isLoading)
+                .accessibilityLabel("Ricarica account")
+        } else if let status = store.follows.states[id]?.status {
+            Group {
+                switch status {
+                case .none:
+                    ProfileAction("Segui", icon: "person.badge.plus") { toggleFollow(id, status: status) }
+                case .pending:
+                    ProfileAction("In attesa", icon: "clock") { confirmFollowRemoval = true }
+                        .accessibilityHint("Annulla la richiesta di seguito")
+                case .accepted:
+                    ProfileAction("Seguito", icon: "checkmark", selected: true) { confirmFollowRemoval = true }
+                        .accessibilityHint("Smetti di seguire questo profilo")
                 }
             }
+            .disabled(isLoading)
+            .accessibilityIdentifier("profile-follow-button")
+            .confirmationDialog(status == .pending ? "Annullare la richiesta?" : "Smettere di seguire questo profilo?",
+                                isPresented: $confirmFollowRemoval, titleVisibility: .visible) {
+                Button(status == .pending ? "Annulla richiesta" : "Non seguire più", role: .destructive) {
+                    toggleFollow(id, status: status)
+                }
+                Button("Indietro", role: .cancel) {}
+            }
         } else {
-            Text("Identità dell’account non disponibile").font(.caption).foregroundStyle(.secondary)
-            Button("Ricarica account") { Task { _ = await load() } }.disabled(isLoading)
+            ProfileAction("Riprova", icon: "arrow.clockwise") {
+                Task { await store.follows.load(personID: id) { try await store.authorizedCredentials() } }
+            }
+            .disabled(isLoading)
+            .accessibilityLabel("Aggiorna stato segui")
+        }
+    }
+
+    private func toggleFollow(_ id: String, status: FollowStatus) {
+        Task {
+            guard store.follows.states[id]?.status == status else { return }
+            if await store.follows.toggle(personID: id, currentPersonID: store.currentPersonID,
+                                          credentials: { try await store.authorizedCredentials() }) {
+                _ = await load()
+            }
         }
     }
 
@@ -493,7 +505,9 @@ struct PersonView: View {
             try Task.checkCancellation()
             guard session == store.sessionRevision else { return false }
             person = result
-            if target != .mine {
+            if target == .mine {
+                store.updateAccount(result)
+            } else {
                 await store.loadCurrentPerson()
                 try Task.checkCancellation()
                 guard session == store.sessionRevision else { return false }
@@ -514,6 +528,40 @@ struct PersonView: View {
     }
 }
 
+private struct ProfileAction: View {
+    let title: String
+    let icon: String
+    let selected: Bool
+    let action: () -> Void
+
+    init(_ title: String, icon: String, selected: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.icon = icon
+        self.selected = selected
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(selected ? Color.white : Color.indigo)
+                    .frame(width: 44, height: 44)
+                    .background(Color.indigo.opacity(selected ? 1 : 0.12), in: Circle())
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 private struct ProfileHeader<Actions: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let person: Person
@@ -523,18 +571,30 @@ private struct ProfileHeader<Actions: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let cover = safeImageURL(person.personProfile.personCoverImage) {
-                GeometryReader { geometry in
-                    AsyncImage(url: cover) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: { Color.indigo.opacity(0.08) }
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                }
-                .frame(height: 132)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .accessibilityHidden(true)
+                identity(overCover: true)
+                    .foregroundStyle(.white, .white.opacity(0.95))
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 62)
+                    .background {
+                        GeometryReader { geometry in
+                            AsyncImage(url: cover) { image in
+                                image.resizable().scaledToFill()
+                            } placeholder: { Color.indigo.opacity(0.35) }
+                            .frame(width: geometry.size.width, height: geometry.size.height)
+                        }
+                        .accessibilityHidden(true)
+                        VStack(spacing: 0) {
+                            LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 62)
+                            LinearGradient(colors: [.black.opacity(0.6), .black.opacity(0.76)], startPoint: .top, endPoint: .bottom)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else {
+                identity(overCover: false)
             }
             VStack(alignment: .leading, spacing: 10) {
-                identity
                 actions()
                 if person.personStatus == "inactive" || person.personAttributes.personMemorial || person.personAttributes.personFollowApproval {
                     VStack(alignment: .leading, spacing: 4) {
@@ -562,7 +622,7 @@ private struct ProfileHeader<Actions: View>: View {
         .padding(.vertical, 8)
     }
 
-    private var identity: some View {
+    private func identity(overCover: Bool) -> some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
@@ -573,6 +633,18 @@ private struct ProfileHeader<Actions: View>: View {
                                                   description: "Foto profilo di \(person.personProfile.personName)"))
                 } label: {
                     Avatar(url: avatarURL, size: 64)
+                        .shadow(color: .black.opacity(overCover ? 0.48 : 0), radius: 4, y: 2)
+                        .overlay {
+                            if overCover {
+                                Circle()
+                                    .stroke(.white.opacity(0.42), lineWidth: 4)
+                                    .blur(radius: 3)
+                                    .allowsHitTesting(false)
+                                Circle()
+                                    .stroke(.white.opacity(0.55), lineWidth: 1)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Apri foto profilo di \(person.personProfile.personName)")

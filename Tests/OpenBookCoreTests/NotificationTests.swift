@@ -66,7 +66,8 @@ private final class NotificationProtocol: URLProtocol, @unchecked Sendable {
             }
             let fixture = Bundle.module.url(forResource: "notifications", withExtension: "json", subdirectory: "Fixtures")!
             let path = mode == "foreign" ? "https://elsewhere.example\(inboxPath)" : ""
-            return (200, try Data(contentsOf: fixture), ["Link": "<\(path)?limit=20&after=\(notificationID)>; rel=\"next\""])
+            let examples = try JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as! [Any]
+            return (200, try JSONSerialization.data(withJSONObject: Array(examples.prefix(1))), ["Link": "<\(path)?limit=20&after=\(notificationID)>; rel=\"next\""])
         }
         return (404, Data(), [:])
     }
@@ -106,6 +107,31 @@ private final class NotificationProtocol: URLProtocol, @unchecked Sendable {
         #expect(last.items.isEmpty && last.next == nil)
     }
 
+    @Test func privateShareIsNeverRoutedAsAPost() throws {
+        let fixture = try #require(Bundle.module.url(forResource: "notifications", withExtension: "json", subdirectory: "Fixtures"))
+        let items = try JSONDecoder().decode([InboxNotification].self, from: Data(contentsOf: fixture))
+        let share = try #require(items.first { $0.notificationType == "contentShared" })
+        let chat = try #require(UUID(uuidString: "01900000-0000-7000-8000-000000000005"))
+        let message = try #require(UUID(uuidString: "01900000-0000-7000-8000-000000000006"))
+        #expect(share.notificationTarget == .message(conversation: chat, message: message))
+        #expect(!share.notificationMessage.isEmpty)
+    }
+
+    @Test func reusedNotificationIDDoesNotHideNewMessages() async throws {
+        func notification(_ message: String) throws -> InboxNotification {
+            let json = #"{"notificationId":"\#(notificationID)","notificationType":"directMessage","notificationRead":false,"notificationMessage":"Ciao","notificationTarget":{"conversationId":"\#(notificationPost)","messageId":"\#(message)"}}"#
+            return try JSONDecoder().decode(InboxNotification.self, from: Data(json.utf8))
+        }
+        let inbox = NotificationInbox(api: api())
+        let auth = try credentials()
+        let first = try notification(notificationComment)
+        await inbox.markRead(first) { auth }
+        #expect(inbox.isRead(first))
+        let second = try notification("01900000-0000-7000-8000-000000000009")
+        #expect(!inbox.isRead(second))
+        #expect(try notification("bad").notificationTarget == nil)
+    }
+
     @Test func unknownDestinationPreservesMessageAndMissingTimestamp() throws {
         let item = try JSONDecoder().decode(InboxNotification.self, from: Data(#"{"notificationId":"01900000-0000-7000-8000-000000000001","notificationType":"futureEvent","notificationCreatedAt":null,"notificationRead":false,"notificationMessage":"Aggiornamento","notificationTarget":{"futureId":"123"}}"#.utf8))
         #expect(item.notificationMessage == "Aggiornamento")
@@ -127,6 +153,11 @@ private final class NotificationProtocol: URLProtocol, @unchecked Sendable {
         let items = try JSONDecoder().decode([InboxNotification].self, from: Data(payload.utf8))
         try #require(items.count == 2)
         #expect(items[0].notificationActor == nil)
+        #expect(items[0].actorLabel == nil)
+        #expect(items[1].actorLabel == "Sam")
+        let moved = payload.replacingOccurrences(of: "A Sam piace un tuo post.", with: "@sam@example.org si è trasferito su @sam@elsewhere.org.")
+        let movedItems = try JSONDecoder().decode([InboxNotification].self, from: Data(moved.utf8))
+        #expect(movedItems[1].actorLabel == "@sam@example.org")
         #expect(!items[0].notificationRead && items[0].notificationMessage == "Ti hanno messo un mi piace.")
         #expect(items[1].notificationActor?.personAvatar?.absoluteString == "https://example.org/sam.png")
     }
