@@ -23,6 +23,28 @@ import Testing
         }
     }
 
+    @Test(arguments: [
+        "https:/", "HTTP:/", "https:", "http:", "Https:443", "https:/punk.kitchen",
+        "https://", "https:///punk.kitchen", "punk.kitchen:", "punk.kitchen:/",
+        "https://punk.kitchen:", "http://localhost:/", "[::1]:", "https://[::1]:/",
+        "punk.kitchen:0", "http://localhost:000", "punk.kitchen:65536", "https://punk.kitchen:99999",
+        "[::1]:65536", "punk.kitchen:99999999999999999999999999999", "punk.kitchen:-1",
+        "punk.kitchen:+80", "punk.kitchen:abc", "punk.kitchen%3A443"
+    ])
+    func rejectsMalformedLoginAddress(_ input: String) {
+        #expect(throws: OpenBookError.self) { try Instance(input) }
+    }
+
+    @Test func validLoginOrigins() throws {
+        #expect(try Instance("punk.kitchen").url("/oauth/register").absoluteString == "https://punk.kitchen/oauth/register")
+        #expect(try Instance(" HTTPS://PUNK.KITCHEN:1/ ").origin.absoluteString == "https://punk.kitchen:1")
+        #expect(try Instance("punk.kitchen:65535/").origin.port == 65535)
+        #expect(try Instance("[::1]").origin.absoluteString == "https://[::1]")
+        #expect(try Instance("http://[::1]:8000/").url("/oauth/token").absoluteString == "http://[::1]:8000/oauth/token")
+        #expect(try Instance("[2001:db8::1]:8443").origin.absoluteString == "https://[2001:db8::1]:8443")
+        #expect(throws: OpenBookError.self) { try Instance("http://[2001:db8::1]:8443") }
+    }
+
     @Test func pkceRFC7636Vector() throws {
         #expect(OAuth.challenge(for: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
         let random = try OAuth.randomValue()

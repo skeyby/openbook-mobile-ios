@@ -5,9 +5,15 @@ public struct Instance: Codable, Hashable, Sendable {
 
     public init(_ input: String) throws {
         let address = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        let absoluteAddress = address.contains("://") ? address : "https://\(address)"
+        let lower = address.lowercased()
+        let prefix = ["https://", "http://"].first { lower.hasPrefix($0) }
+        if prefix == nil && (lower.hasPrefix("https:") || lower.hasPrefix("http:")) {
+            throw OpenBookError.message("Usa https:// oppure inserisci solo il nome dell’istanza.")
+        }
+        let absoluteAddress = prefix == nil ? "https://\(address)" : address
         guard var parts = URLComponents(string: absoluteAddress),
               let host = parts.host, !host.isEmpty,
+              !host.contains(":") || (host.hasPrefix("[") && host.hasSuffix("]")),
               parts.user == nil, parts.password == nil,
               parts.query == nil, parts.fragment == nil,
               parts.path.isEmpty || parts.path == "/" else {
@@ -17,6 +23,16 @@ public struct Instance: Codable, Hashable, Sendable {
         let loopback = ["localhost", "127.0.0.1", "[::1]", "::1"].contains(host.lowercased())
         guard scheme == "https" || (scheme == "http" && loopback) else {
             throw OpenBookError.message("Usa HTTPS. HTTP è consentito solo su localhost per lo sviluppo.")
+        }
+        // Foundation can report nil for both a missing port and an empty or overflowing one.
+        // Inspect the original authority, leaving bracketed IPv6 literals intact.
+        let authority = address.dropFirst(prefix?.count ?? 0).prefix { $0 != "/" }
+        if !authority.hasSuffix("]"), let separator = authority.lastIndex(of: ":") {
+            let digits = authority[authority.index(after: separator)...]
+            guard digits.allSatisfy({ $0.isASCII && $0.isNumber }),
+                  let port = UInt16(digits), port > 0, parts.port == Int(port) else {
+                throw OpenBookError.message("Inserisci una porta compresa tra 1 e 65535.")
+            }
         }
         parts.scheme = scheme
         parts.host = host.lowercased()
