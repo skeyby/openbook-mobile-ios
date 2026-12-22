@@ -29,9 +29,10 @@ public struct NewPost: Encodable, Sendable {
     public let postVisibility: PostVisibility
     public let postAttachments: [NewPostAttachment]?
     public let postAttributes: Attributes?
+    public let postGenerator: PostGenerator?
 
     public init(content: String, visibility: PostVisibility, attachments: [NewPostAttachment]? = nil,
-                location: PostCoordinates? = nil) throws {
+                location: PostCoordinates? = nil, generator: PostGenerator? = nil) throws {
         let hasText = !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         guard hasText || (content.isEmpty && !(attachments?.isEmpty ?? true)) else {
             throw OpenBookError.message("Scrivi il testo del post prima di pubblicare.")
@@ -39,6 +40,7 @@ public struct NewPost: Encodable, Sendable {
         postContent = content
         postVisibility = visibility
         postAttachments = attachments
+        postGenerator = generator
         postAttributes = location.map { Attributes(postLocation: $0) }
     }
 }
@@ -90,7 +92,13 @@ public final class PostComposer {
     public private(set) var publication: PostCreation?
     @ObservationIgnored private let api: APIClient
 
-    public init(api: APIClient = APIClient()) { self.api = api }
+    private let generator: PostGenerator?
+
+    public init(api: APIClient = APIClient(), generator: PostGenerator? = nil) {
+        self.api = api
+        self.generator = generator
+    }
+
     public var hasDraft: Bool { !content.isEmpty || !attachments.isEmpty || location != nil }
     public var isBusy: Bool { isSubmitting || isImporting }
     public var canSubmit: Bool {
@@ -159,7 +167,7 @@ public final class PostComposer {
     private func makeDraft(files: [DraftAttachment]) throws -> NewPost {
         let metadata = try files.enumerated().map { try NewPostAttachment(filePart: "attachment\($0.offset + 1)", altText: $0.element.altText) }
         return try NewPost(content: content, visibility: visibility, attachments: files.isEmpty ? nil : metadata,
-                           location: location)
+                           location: location, generator: generator)
     }
     private func validate(files: [DraftAttachment], draft: NewPost, limits: InstanceUploadLimits?) throws {
         if files.isEmpty {

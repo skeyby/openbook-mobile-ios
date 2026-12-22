@@ -27,6 +27,10 @@ Revisione del contratto verificata: hash, versione dichiarata ed elenco operazio
 
 ## Creazione di post
 
+Il compositore riceve il generatore dell’app per la sessione corrente. Il calcolo dei limiti e l’invio usano la stessa bozza. Un errore di validazione conserva la bozza e il generatore. Ogni nuovo invio richiede un’azione esplicita.
+
+Solo nel dettaglio del post, dopo l’eventuale avviso sul contenuto e prima delle azioni, compare «Pubblicato tramite Nome (Piattaforma)». Come sul web, la piattaforma è facoltativa e senza nome la dicitura è nascosta. Le anteprime e gli elenchi non la mostrano.
+
 POST /rest/v1/posts invia NewPost con postContent e postVisibility (public/unlisted/followers); senza file usa JSON e omette postAttachments. Con allegati usa multipart e metadati NewPostAttachment. Il testo viene preservato; esattamente vuoto è valido solo con allegati, soli spazi sempre rifiutati. I limiti dichiarati dall’istanza vengono verificati prima dell’upload; gli errori server 422 vengono mostrati usando anche i messaggi per campo di Problem Details.
 
 PostComposer è un modello osservabile al MainActor, mantenuto dalla home per conservare la bozza mentre l’utente controlla la timeline. NewPostView presenta editor e visibilità, blocca modifiche e invii doppi durante la richiesta, richiede conferma di scarto e non salva automaticamente bozze su disco. Il trasporto multipart serializza temporaneamente anche il JSON nel file di upload, eliminato a fine richiesta. Una pubblicazione confermata cancella la bozza e ricrea il feed Timeline dalla prima pagina, senza inserire il post nel feed Mondo.

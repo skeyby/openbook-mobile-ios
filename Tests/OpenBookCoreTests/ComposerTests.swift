@@ -9,6 +9,7 @@ private final class CreationBackend: @unchecked Sendable {
         var valid = true
         var content: String?
         var visibility: String?
+        var generator: [String: String]?
         var fields: Set<String> = []
         var location: PostCoordinates?
     }
@@ -41,6 +42,7 @@ private final class CreationBackend: @unchecked Sendable {
             && request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token"
             && request.value(forHTTPHeaderField: "Content-Type") == "application/json"
         value.fields = Set(body?.keys.map { $0 } ?? [])
+        value.generator = body?["postGenerator"] as? [String: String]
         value.content = body?["postContent"] as? String
         value.visibility = body?["postVisibility"] as? String
         if let latitude = location?["locationLatitude"] as? Double, let longitude = location?["locationLongitude"] as? Double {
@@ -63,6 +65,9 @@ private final class CreationProtocol: URLProtocol, @unchecked Sendable {
         let status: Int
         let data: Data
         switch mode {
+        case "invalid-generator" where recorded.requests == 1:
+            status = 422
+            data = Data(#"{"errors":{"postGenerator.version":["Versione non valida."]}}"#.utf8)
         case "legacy-location" where recorded.fields.contains("postAttributes"):
             status = 422; data = Data(#"{"title":"Unprocessable Content","errors":{"postAttributes":["This field is not supported."]}}"#.utf8)
         case "mixed-location-validation":
@@ -118,6 +123,64 @@ private final class CreationProtocol: URLProtocol, @unchecked Sendable {
         #expect(recorded.content == text)
         #expect(recorded.visibility == visibility.rawValue)
         #expect(recorded.requests == 1)
+    }
+
+    @Test func generatorWithLegacyResponse() async throws {
+        let (key, api, credentials) = try setup()
+        let generator = PostGenerator(name: "OpenBook Mobile", platform: "iOS", version: "0.1.0")
+        let composer = PostComposer(api: api, generator: generator)
+        composer.content = "Test"
+        let result = await composer.submit { credentials }
+        let recorded = CreationBackend.shared.state(key)
+        #expect(recorded.generator == ["name": "OpenBook Mobile", "platform": "iOS", "version": "0.1.0"])
+        #expect(recorded.requests == 1 && result?.post != nil && result?.post?.postGenerator == nil)
+    }
+
+    @Test func validationFailureKeepsGeneratorForNextSubmission() async throws {
+        let (key, api, credentials) = try setup(mode: "invalid-generator")
+        let generator = PostGenerator(name: "OpenBook Mobile", platform: "macOS", version: "0.1.0")
+        let composer = PostComposer(api: api, generator: generator)
+        composer.content = "Bozza"
+        #expect(await composer.submit { credentials } == nil)
+        let first = CreationBackend.shared.state(key)
+        #expect(first.requests == 1 && first.generator != nil)
+        #expect(composer.canSubmit && composer.content == "Bozza" && !composer.uncertain)
+        #expect(composer.errorMessage?.contains("Versione non valida.") == true)
+        #expect(await composer.submit { credentials } != nil)
+        let second = CreationBackend.shared.state(key)
+        #expect(second.requests == 2 && second.generator == first.generator)
+    }
+
+    @Test func generatorLimitsApplyAfterTrimmingAndOmitOnlyInvalidFields() throws {
+        let name = String(repeating: "📚", count: 64)
+        let platform = String(repeating: "é", count: 32)
+        let version = String(repeating: "1", count: 32)
+        let valid = PostGenerator(name: " \(name) ", platform: platform, version: version)
+        #expect(valid.name == name && valid.platform == platform && valid.version == version)
+
+        let partial = PostGenerator(name: name, platform: platform + "x", version: version + "1")
+        let data = try JSONEncoder().encode(partial)
+        #expect(try JSONDecoder().decode([String: String].self, from: data) == ["name": name])
+        #expect(PostGenerator(name: name + "x", platform: platform).label == nil)
+    }
+
+    @Test func generatorLabelMatchesWebAndIgnoresVersion() throws {
+        let url = try #require(Bundle.module.url(forResource: "created-post", withExtension: "json", subdirectory: "Fixtures"))
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        func decode(_ value: Any) throws -> PostGenerator? {
+            json["postGenerator"] = value
+            return try JSONDecoder().decode(Post.self, from: JSONSerialization.data(withJSONObject: json)).postGenerator
+        }
+        let decoded = try decode(["name": " App ", "platform": " iOS ", "version": "private"])
+        let generator = try #require(decoded)
+        #expect(generator.label == "App (iOS)")
+        #expect(generator.version == nil)
+        #expect(try decode(["name": "Web", "platform": " "])?.label == "Web")
+        #expect(try decode(["platform": "macOS"])?.label == nil)
+        #expect(try decode(["name": " ", "platform": "iOS"])?.label == nil)
+        #expect(try decode(["name": "Test", "platform": 4])?.label == "Test")
+        #expect(try decode(NSNull()) == nil)
+        #expect(try decode("invalid")?.label == nil)
     }
 
     @Test func locationAcceptsCoordinatesWithinBounds() {

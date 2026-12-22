@@ -42,7 +42,7 @@ Tutti i percorsi REST sotto `/rest/v1`; OAuth e discovery alla radice.
 | GET /posts/{postId}/comments/{commentId} | Rilettura autorevole prima della modifica |
 | PATCH /posts/{postId}/comments/{commentId} | Solo testo del proprio commento, preservando allegati e parent |
 | DELETE /posts/{postId}/comments/{commentId} | Cancellazione propria confermata solo con 204; risposte conservate |
-| POST /posts, PATCH/DELETE /posts/{postId} | Creazione JSON o multipart con località opzionale, modifica basilare e cancellazione dei propri post |
+| POST /posts, PATCH/DELETE /posts/{postId} | Creazione JSON o multipart con generatore e località opzionale, modifica basilare e cancellazione dei propri post |
 | GET /postPublication/{postPublicationId} | Monitoraggio owner-only della pubblicazione differita, senza avviare elaborazioni |
 | DELETE /postPublication/{postPublicationId} | Annullamento di invii pending/failed con conferma; solo 204 è successo |
 | PUT/DELETE /posts/{postId}/like e /announce | Like e rilanci manuali, stato condiviso con i dettagli |
@@ -94,6 +94,8 @@ I contatori e commentLiked sono leggibili, ma non ci sono operazioni per cambiar
 Il supporto ai commenti viene verificato tramite GET prima di esporre le azioni. Istanze precedenti che rispondono 405/501, oppure 404 con post ancora leggibile, ricevono un messaggio di indisponibilità e nessun comando di creazione/risposta. Il controllo è locale al dettaglio, recuperabile con refresh e distinto da errori temporanei o accesso negato; non assume che un singolo 404 significhi incompatibilità di tutta l’istanza.
 
 ## Upload post e pubblicazioni differite
+
+POST /posts include `postGenerator` sia in JSON sia nella parte `post` del multipart. I campi sono `name` (OpenBook Mobile), `platform` (iOS o macOS) e `version` (versione breve del bundle, se disponibile). La versione può essere federata tramite ActivityPub ed è esclusa dalle risposte REST. Il generatore è dichiarato dal client e non certifica l’identità. Le modifiche successive non lo inviano.
 
 Con il consenso dell’utente, POST /posts invia `postAttributes.postLocation` con `locationLatitude` e `locationLongitude` numeriche sia in JSON sia nel JSON del multipart. L’istanza associa la città vicina, se disponibile. Con lo switch spento il client omette `postAttributes`. Se un server precedente rifiuta il campo, la bozza resta disponibile e l’utente può disattivare la località e riprovare.
 

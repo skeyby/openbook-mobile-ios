@@ -4,6 +4,18 @@ import OpenBookCore
 import UIKit
 #endif
 
+private extension PostGenerator {
+    static var currentApp: PostGenerator {
+        #if os(macOS)
+        let platform = "macOS"
+        #else
+        let platform = "iOS"
+        #endif
+        return PostGenerator(name: "OpenBook Mobile", platform: platform,
+                             version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+    }
+}
+
 struct TimelineView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.scenePhase) private var scenePhase
@@ -15,7 +27,7 @@ struct TimelineView: View {
     @State private var engine: PostEngine = .timeline
     @State private var confirmDisconnect = false
     @State private var navigation = AppNavigation()
-    @State private var composer = PostComposer()
+    @State private var composer = PostComposer(generator: .currentApp)
     @State private var isComposing = false
     @State private var feedRevision = UUID()
     @State private var publicationMessage: String?
@@ -482,6 +494,13 @@ struct PostRow: View {
             if let location = post.postAttributes.postLocation, !location.displayName.isEmpty {
                 Label(location.displayName, systemImage: "mappin.and.ellipse")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            if !opensDetails, let generator = post.postGenerator?.label {
+                Text("Pubblicato tramite \(generator)")
+                    .font(.caption.italic())
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
             postActions
             if store.comments.unknownCounts.contains(post.id.lowercased()) {

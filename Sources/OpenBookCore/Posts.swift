@@ -29,6 +29,37 @@ public struct Me: Decodable, Sendable {
     public let myPerson: Person
 }
 
+/// Self-reported publishing metadata. The version is write-only in REST.
+public struct PostGenerator: Codable, Sendable {
+    public let name: String?
+    public let platform: String?
+    public let version: String?
+
+    public init(name: String?, platform: String?, version: String? = nil) {
+        self.name = Self.field(name, limit: 64)
+        self.platform = Self.field(platform, limit: 32)
+        self.version = Self.field(version, limit: 32)
+    }
+
+    public init(from decoder: Decoder) throws {
+        // Malformed optional metadata must not invalidate an entire feed.
+        let fields = try? decoder.container(keyedBy: CodingKeys.self)
+        self.init(name: try? fields?.decode(String.self, forKey: .name),
+                  platform: try? fields?.decode(String.self, forKey: .platform))
+    }
+
+    public var label: String? {
+        guard let name else { return nil }
+        return platform.map { "\(name) (\($0))" } ?? name
+    }
+
+    private static func field(_ value: String?, limit: Int) -> String? {
+        guard let text = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty, text.unicodeScalars.count <= limit else { return nil }
+        return text
+    }
+}
+
 public struct Post: Decodable, Identifiable, Sendable {
     public var id: String { postId }
     public let postId: String
@@ -45,6 +76,7 @@ public struct Post: Decodable, Identifiable, Sendable {
     public private(set) var postAnnounce: Announce?
     public let postEditedAt: String?
     public let postSourceUri: String?
+    public let postGenerator: PostGenerator?
     public let postCustomEmojis: [String: URL]?
     public let postAttachments: [Media]?
     public let postAttributes: Attributes
