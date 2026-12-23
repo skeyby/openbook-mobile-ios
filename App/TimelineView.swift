@@ -29,6 +29,7 @@ struct TimelineView: View {
     @State private var navigation = AppNavigation()
     @State private var composer = PostComposer(generator: .currentApp)
     @State private var isComposing = false
+    @State private var pendingQuote: Post?
     @State private var feedRevision = UUID()
     @State private var publicationMessage: String?
     @State private var discoverySearch = DiscoverySearch()
@@ -60,6 +61,26 @@ struct TimelineView: View {
             #else
             timelineNavigation
             #endif
+        }
+        .onChange(of: navigation.quoteRequest?.id) {
+            guard let post = navigation.quoteRequest else { return }
+            navigation.quoteRequest = nil
+            if composer.hasDraft {
+                pendingQuote = post
+            } else {
+                composeQuote(post)
+            }
+        }
+        .alert("Hai già una bozza", isPresented: Binding(
+            get: { pendingQuote != nil }, set: { if !$0 { pendingQuote = nil } }
+        ), presenting: pendingQuote) { post in
+            Button("Riprendi bozza") { isComposing = true }
+            Button("Elimina bozza e cita", role: .destructive) {
+                composeQuote(post, replacingDraft: true)
+            }
+            Button("Annulla", role: .cancel) {}
+        } message: { _ in
+            Text("Per iniziare un nuovo post con questa citazione devi eliminare la bozza precedente.")
         }
         .onChange(of: navigation.path.isEmpty) {
             if navigation.path.isEmpty { refreshAfterHashtagChange() }
@@ -144,6 +165,9 @@ struct TimelineView: View {
                     publicationMessage = result.monitorID == nil
                         ? "Invio ricevuto, ma lo stato non è leggibile. Controlla la timeline prima di creare un altro post."
                         : "File ricevuti. Il post verrà pubblicato dopo l’elaborazione del video."
+                } else if let original = composer.quotedPost,
+                          result.post?.quotedPost?.id.lowercased() != original.id.lowercased() {
+                    publicationMessage = "Post pubblicato. L’istanza non ha confermato la citazione. Controlla il post."
                 } else {
                     publicationMessage = result.post == nil
                         ? "Post pubblicato. La risposta non è leggibile: controlla la timeline."
@@ -353,6 +377,17 @@ struct TimelineView: View {
         if engine == .timeline { feedRevision = UUID() }
     }
 
+    private func composeQuote(_ post: Post, replacingDraft: Bool = false) {
+        guard let current = store.management.currentQuotablePost(post) else {
+            publicationMessage = "Il post non è più disponibile per la citazione."
+            return
+        }
+        if replacingDraft { composer.reset() }
+        composer.setQuote(current)
+        publicationMessage = nil
+        isComposing = true
+    }
+
     private func returnToTimeline() {
         isComposing = false
         engine = .timeline
@@ -382,7 +417,7 @@ struct PostRow: View {
                 Button { navigation.path.append(.person(announce.announceAuthor.personId)) } label: {
                     Label("Rilanciato da \(announce.announceAuthor.personName)", systemImage: "arrow.2.squarepath")
                         .font(.caption).foregroundStyle(.secondary)
-                }.buttonStyle(.plain)
+                }.buttonStyle(.plain).disabled(announce.announceAuthor.isDeleted)
             }
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -391,7 +426,7 @@ struct PostRow: View {
                             Avatar(url: post.postAuthor.personAvatar)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(post.postAuthor.personName).font(.headline).foregroundStyle(.primary)
-                                Text(post.postAuthor.handle).font(.caption).foregroundStyle(.secondary)
+                                if !post.postAuthor.isDeleted { Text(post.postAuthor.handle).font(.caption).foregroundStyle(.secondary) }
                             }
                             Spacer(minLength: 0)
                         }.contentShape(Rectangle())
@@ -399,7 +434,8 @@ struct PostRow: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(post.postAuthor.personName)
                     .accessibilityValue(post.postAuthor.handle)
-                    .accessibilityHint("Apre il profilo dell’autore")
+                    .accessibilityHint(post.postAuthor.isDeleted ? "" : "Apre il profilo dell’autore")
+                    .disabled(post.postAuthor.isDeleted)
                     VStack(alignment: .leading, spacing: 3) {
                         if post.postEditedAt != nil { Text("Modificato") }
                         if let date = post.publishedDate { PostDateText(date: date) }
@@ -495,6 +531,17 @@ struct PostRow: View {
                 Label(location.displayName, systemImage: "mappin.and.ellipse")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if let original = post.quotedPost, let current = store.management.currentQuotablePost(original) {
+                Button { navigation.path.append(.post(current.id)) } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("Post citato", systemImage: "quote.bubble")
+                            .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        QuotedPostCard(post: current, interactive: true)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Apri il post citato")
+            }
             if !opensDetails, let generator = post.postGenerator?.label {
                 Text("Pubblicato tramite \(generator)")
                     .font(.caption.italic())
@@ -588,6 +635,10 @@ struct PostRow: View {
                 Task { await store.announces.toggle(post: post) { try await store.authorizedCredentials() } }
             }
             .disabled(!store.announces.canToggle(post: post) || store.announces.pending.contains(post.id) || store.management.pending.contains(post.id))
+            if post.canQuote {
+                Button("Cita post", systemImage: "quote.bubble") { navigation.quoteRequest = post }
+                    .disabled(store.management.pending.contains(post.id))
+            }
             if post.postVisibility != "direct", UUID(uuidString: post.id) != nil, !store.conversations.messagingUnavailable {
                 Button("Invia in privato", systemImage: "envelope") { showPrivateShare = true }
             }

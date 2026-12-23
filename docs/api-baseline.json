@@ -1,5 +1,5 @@
 {
-  "sha256": "c6b04f0ed701d296e8d6b45240d2437817779379363a9cce7d26817c4773bd7a",
+  "sha256": "ee031a1a523467ef6603719b7f9935cf66d9d86688dfe2474e4d9be2145e2992",
   "version": "0.1.0-draft",
   "operations": [
     "DELETE /collections/{collectionId}/persons/{personId}",

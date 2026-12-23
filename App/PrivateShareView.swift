@@ -132,7 +132,7 @@ struct PrivateShareSheet: View {
         }
         let known = store.knownConversation(with: recipient.id)
         let destination = known.map(MessageRecipient.conversation) ?? .person(recipient.id)
-        if let known, store.conversations.items.contains(where: { $0.conversationId == known && !$0.conversationCanSend }) {
+        if let known, store.conversations.items.contains(where: { $0.conversationId == known && !$0.canSend }) {
             problem = "Non puoi inviare messaggi in questa conversazione."
             return
         }
@@ -232,11 +232,11 @@ struct PrivateSharePreview: View {
                 let language = post.language.flatMap { Locale(identifier: "it").localizedString(forLanguageCode: $0) }
                 let details = [date, language].compactMap { $0 }.joined(separator: " · ")
                 if !details.isEmpty { Text(details).font(.caption).foregroundStyle(.secondary) }
-                postBody(post.body)
+                PostPreviewBody(content: post.body)
             case .profile(let person, let bio):
                 let profile = person.personProfile
                 if let cover = safeImageURL(profile.personCoverImage) {
-                    photo(cover, ratio: 3.8, description: "Copertina del profilo")
+                    PreviewPhoto(url: cover, ratio: 3.8, description: "Copertina del profilo")
                 }
                 identity(profile.personName, person.handle, profile.personAvatar, emojis: person.personAttributes.personCustomEmojis)
                 Group {
@@ -280,56 +280,13 @@ struct PrivateSharePreview: View {
             Avatar(url: avatar, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 CustomEmojiText(name, emojis: emojis, textStyle: .subheadline, weight: .semibold).lineLimit(2)
-                Text(handle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                if !handle.isEmpty { Text(handle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if interactive && !typeSize.isAccessibilitySize {
                 Image(systemName: "chevron.right").font(.caption.weight(.medium)).foregroundStyle(.secondary)
             }
         }
-    }
-
-    @ViewBuilder private func postBody(_ body: SharedPostPreview.Body) -> some View {
-        switch body {
-        case .warning(let warning):
-            Label(warning, systemImage: "eye.slash").font(.subheadline).lineLimit(3)
-        case let .content(title, excerpt, emojis, image, count):
-            if let title, !title.isEmpty {
-                CustomEmojiText(title, emojis: emojis, textStyle: .subheadline, weight: .semibold).lineLimit(2)
-            }
-            if !excerpt.characters.isEmpty {
-                CustomEmojiText(excerpt, emojis: emojis, textStyle: .subheadline).lineLimit(4)
-            }
-            if let image, let url = safeImageURL(image.mediaPreviewUrl) {
-                let ratio = CGFloat(image.mediaWidth ?? 4) / CGFloat(max(1, image.mediaHeight ?? 3))
-                photo(url, ratio: min(2, max(1.2, ratio)), description: image.mediaAltText ?? "Immagine del post")
-                    .overlay(alignment: .bottomTrailing) {
-                        if count > 1 {
-                            Text("+\(count - 1)").font(.caption.bold()).foregroundStyle(.white)
-                                .padding(6).background(.black.opacity(0.6), in: Capsule()).padding(6)
-                        }
-                    }
-            } else if count > 0 {
-                Label(count == 1 ? "Un allegato" : "\(count) allegati", systemImage: "paperclip").font(.caption)
-            }
-        }
-    }
-
-    private func photo(_ url: URL, ratio: CGFloat, description: String) -> some View {
-        Color.secondary.opacity(0.08)
-            .aspectRatio(ratio, contentMode: .fit)
-            .overlay {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image): image.resizable().allowedDynamicRange(.constrainedHigh).scaledToFill()
-                    case .failure: Image(systemName: "photo").foregroundStyle(.secondary)
-                    default: ProgressView().controlSize(.small)
-                    }
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(description)
     }
 
     private func loadSummary() async {
@@ -357,5 +314,91 @@ struct PrivateSharePreview: View {
             guard !Task.isCancelled, session == store.sessionRevision else { return }
             preview = .unavailable
         }
+    }
+}
+
+struct QuotedPostCard: View {
+    let post: Post
+    let interactive: Bool
+
+    var body: some View {
+        let preview = SharedPostPreview(post)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Avatar(url: preview.author.personAvatar, size: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(preview.author.personName).font(.subheadline.weight(.semibold)).lineLimit(2)
+                    if !preview.author.isDeleted {
+                        Text(preview.author.handle).font(.caption).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                Spacer(minLength: 0)
+                if interactive {
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            PostPreviewBody(content: preview.body)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct PostPreviewBody: View {
+    let content: SharedPostPreview.Body
+
+    @ViewBuilder var body: some View {
+        switch content {
+        case .warning(let warning):
+            Label(warning, systemImage: "eye.slash").font(.subheadline).lineLimit(3)
+        case let .content(title, excerpt, emojis, image, count):
+            if let title, !title.isEmpty {
+                CustomEmojiText(title, emojis: emojis, textStyle: .subheadline, weight: .semibold).lineLimit(2)
+            }
+            if !excerpt.characters.isEmpty {
+                CustomEmojiText(excerpt, emojis: emojis, textStyle: .subheadline).lineLimit(4)
+            }
+            if let image, let url = safeImageURL(image.mediaPreviewUrl) {
+                let ratio = CGFloat(image.mediaWidth ?? 4) / CGFloat(max(1, image.mediaHeight ?? 3))
+                PreviewPhoto(url: url, ratio: min(2, max(1.2, ratio)), description: image.mediaAltText ?? "Immagine del post")
+                    .overlay(alignment: .bottomTrailing) {
+                        if count > 1 {
+                            Text("+\(count - 1)").font(.caption.bold()).foregroundStyle(.white)
+                                .padding(6).background(.black.opacity(0.6), in: Capsule()).padding(6)
+                        }
+                    }
+            } else if count > 0 {
+                Label(count == 1 ? "Un allegato" : "\(count) allegati", systemImage: "paperclip").font(.caption)
+            }
+        }
+    }
+}
+
+private struct PreviewPhoto: View {
+    let url: URL
+    let ratio: CGFloat
+    let description: String
+
+    var body: some View {
+        Color.secondary.opacity(0.08)
+            .aspectRatio(ratio, contentMode: .fit)
+            .overlay {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image): image.resizable().allowedDynamicRange(.constrainedHigh).scaledToFill()
+                    case .failure: Image(systemName: "photo").foregroundStyle(.secondary)
+                    default: ProgressView().controlSize(.small)
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(description)
     }
 }

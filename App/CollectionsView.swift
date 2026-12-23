@@ -211,9 +211,7 @@ struct CollectionDetailView: View {
                              refreshHeader: refresh) {
                     Section {
                         VStack(alignment: .leading, spacing: 8) {
-                            NavigationLink(value: AppRoute.person(collection.collectionOwner.id)) {
-                                PersonReferenceRow(person: collection.collectionOwner)
-                            }
+                            PersonReferenceLink(person: collection.collectionOwner)
                             if let description = collection.collectionDescription, !description.isEmpty {
                                 MarkdownPostView(description)
                             }
@@ -306,10 +304,8 @@ private struct CollectionMemberRow: View {
     var body: some View {
         let id = member.id.lowercased()
         VStack(alignment: .leading, spacing: 6) {
-            NavigationLink(value: AppRoute.person(member.id)) {
-                PersonReferenceRow(person: member.person)
-            }
-            if let selfID = store.currentPersonID, id != selfID.lowercased() {
+            PersonReferenceLink(person: member.person)
+            if !member.person.isDeleted, let selfID = store.currentPersonID, id != selfID.lowercased() {
                 if store.follows.pending.contains(id) {
                     ProgressView().controlSize(.small)
                 } else if let error = store.follows.errors[id] {

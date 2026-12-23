@@ -52,7 +52,7 @@ Tutti i percorsi REST sotto `/rest/v1`; OAuth e discovery alla radice.
 - GET `/.well-known/oauth-authorization-server` è documentato ma non viene interrogato: il client usa i percorsi OAuth documentati dell’istanza. L’eventuale discovery richiede una validazione dedicata delle destinazioni prima di trasmettere credenziali.
 - ETag/If-None-Match non usati: le letture chiedono rappresentazioni complete senza cache privata persistente. Retry-After non avvia attese o tentativi automatici.
 - Il contratto non espone modifica profilo, gestione di richieste rivolte a comunità o rimozione di follower già accettati. DELETE di una richiesta non è un comando per rimuovere un follower.
-- I nuovi post supportano foto, video e audio su iOS e macOS. Il contratto non espone upload nei commenti, modifica degli allegati, quote o sondaggi. I post possono contenere risorse non ancora rappresentate dal modello; gli errori server restano autorevoli.
+- I nuovi post supportano foto, video e audio su iOS e macOS. Il contratto non espone upload nei commenti, modifica degli allegati o sondaggi. I post possono contenere risorse non ancora rappresentate dal modello; gli errori server restano autorevoli.
 - I test automatici usano trasporto simulato. Il successo dei test non dimostra il funzionamento su una particolare istanza: seguire la [guida di verifica](VALIDATION.md) per il collaudo interattivo.
 
 ## Notifiche
@@ -93,7 +93,13 @@ I contatori e commentLiked sono leggibili, ma non ci sono operazioni per cambiar
 
 Il supporto ai commenti viene verificato tramite GET prima di esporre le azioni. Istanze precedenti che rispondono 405/501, oppure 404 con post ancora leggibile, ricevono un messaggio di indisponibilità e nessun comando di creazione/risposta. Il controllo è locale al dettaglio, recuperabile con refresh e distinto da errori temporanei o accesso negato; non assume che un singolo 404 significhi incompatibilità di tutta l’istanza.
 
-## Upload post e pubblicazioni differite
+## Conversazioni
+
+Le conversazioni usano personStatus di PersonReference quando presente. Per deleted si conserva l’ID per identificare la chat, si oscurano nome originale, indirizzo e avatar e si disabilita l’invio. Gli altri stati, anche assenti o futuri, rispettano conversationCanSend.
+
+## Creazione dei post e pubblicazioni differite
+
+POST /posts accetta postQuotedPostId in JSON e multipart insieme al testo o agli allegati. L’originale deve essere pubblico o non in elenco e fuori dalle comunità private. La verifica definitiva spetta al server. Un 422 mantiene la bozza. Post può includere postQuotedPost per un solo livello, omesso se non visibile. I server precedenti possono ignorare il campo in scrittura.
 
 POST /posts include `postGenerator` sia in JSON sia nella parte `post` del multipart. I campi sono `name` (OpenBook Mobile), `platform` (iOS o macOS) e `version` (versione breve del bundle, se disponibile). La versione può essere federata tramite ActivityPub ed è esclusa dalle risposte REST. Il generatore è dichiarato dal client e non certifica l’identità. Le modifiche successive non lo inviano.
 

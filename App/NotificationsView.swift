@@ -177,7 +177,7 @@ struct NotificationRow: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14)
         HStack(alignment: .top, spacing: 12) {
-            if let actor = notification.notificationActor {
+            if let actor = notification.notificationActor, !actor.isDeleted {
                 Button { open(.person(actor.id)) } label: {
                     Avatar(url: actor.personAvatar, size: 40)
                 }

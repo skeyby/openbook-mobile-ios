@@ -15,7 +15,7 @@ struct FollowRequestsView: View {
                                 Avatar(url: person.personAvatar)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(person.personName).font(.headline)
-                                    Text(person.handle).font(.caption).foregroundStyle(.secondary)
+                                    if !person.isDeleted { Text(person.handle).font(.caption).foregroundStyle(.secondary) }
                                 }
                             }
                         }
@@ -32,7 +32,7 @@ struct FollowRequestsView: View {
                         .disabled(requests.isLoading || requests.isChanging || requests.requiresReload)
                         .accessibilityElement(children: .contain)
                         .accessibilityLabel("Richiesta di \(person.personName)")
-                    }.padding(.vertical, 6)
+                    }.disabled(person.isDeleted).padding(.vertical, 6)
                 }
             } footer: { Text("Richieste ricevute dal tuo account, in attesa di approvazione.") }
             if let message = requests.errorMessage {

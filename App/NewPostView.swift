@@ -23,6 +23,27 @@ struct NewPostView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     editor
+                    if composer.quotedPost != nil {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Label("Post citato", systemImage: "quote.bubble").font(.subheadline.weight(.medium))
+                                Spacer()
+                                Button("Rimuovi citazione", systemImage: "xmark.circle.fill") { composer.setQuote(nil) }
+                                    .labelStyle(.iconOnly)
+                                    .foregroundStyle(.secondary)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .disabled(composer.isBusy || composer.uncertain)
+                            }
+                            if let original = currentQuote {
+                                QuotedPostCard(post: original, interactive: false)
+                                Text("Le istanze meno recenti potrebbero pubblicare il tuo post senza la citazione.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            } else {
+                                Text("Il post non è più disponibile. Rimuovi la citazione per pubblicare.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                     submissionStatus
                     PostMediaPickerView(composer: composer)
                     postSettings
@@ -32,7 +53,7 @@ struct NewPostView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Nuovo post")
+            .navigationTitle(composer.quotedPost == nil ? "Nuovo post" : "Cita post")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -46,16 +67,23 @@ struct NewPostView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Pubblica") { publish() }
                         .buttonStyle(.borderedProminent)
-                        .disabled(!composer.canSubmit || locationRequest.isPending || submitTask != nil)
+                        .disabled(!composer.canSubmit || unavailableQuote || locationRequest.isPending || submitTask != nil)
                 }
             }
             .confirmationDialog("Eliminare la bozza?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Elimina bozza", role: .destructive) { composer.reset(); close() }
                 Button("Continua a scrivere", role: .cancel) { }
             }
-            .confirmationDialog("Pubblicare di nuovo lo stesso testo?", isPresented: $confirmRetry, titleVisibility: .visible) {
-                Button("Pubblica di nuovo") { composer.allowAnotherAttempt(); publish() }
-            } message: { Text("Se il precedente invio è riuscito, verrà creato un post duplicato.") }
+            .confirmationDialog("Il post potrebbe essere già stato pubblicato", isPresented: $confirmRetry, titleVisibility: .visible) {
+                if unavailableQuote {
+                    Button("Rimuovi citazione e modifica") {
+                        composer.allowAnotherAttempt()
+                        composer.setQuote(nil)
+                    }
+                } else {
+                    Button("Pubblica di nuovo") { composer.allowAnotherAttempt(); publish() }
+                }
+            } message: { Text("Se il precedente invio è riuscito, pubblicando di nuovo creerai un duplicato.") }
         }
         .interactiveDismissDisabled(composer.hasDraft || composer.isBusy)
         #if os(macOS)
@@ -72,6 +100,12 @@ struct NewPostView: View {
         }
     }
 
+    private var currentQuote: Post? {
+        composer.quotedPost.flatMap { store.management.currentQuotablePost($0) }
+    }
+
+    private var unavailableQuote: Bool { composer.quotedPost != nil && currentQuote == nil }
+
     private var editor: some View {
         TextEditor(text: $composer.content)
             .font(.body)
@@ -79,7 +113,7 @@ struct NewPostView: View {
             .focused($editing)
             .overlay(alignment: .topLeading) {
                 if composer.content.isEmpty {
-                    Text("Che cosa vuoi condividere?")
+                    Text(composer.quotedPost == nil ? "Che cosa vuoi condividere?" : "Aggiungi un commento…")
                         .font(.body)
                         .foregroundStyle(.secondary)
                         .padding(.leading, 5)
@@ -119,7 +153,7 @@ struct NewPostView: View {
                 }
                 if composer.uncertain {
                     Button("Chiudi e controlla la timeline", action: checkTimeline)
-                    Button("Invia di nuovo") { confirmRetry = true }
+                    Button(unavailableQuote ? "Modifica la bozza" : "Invia di nuovo") { confirmRetry = true }
                 }
                 if composer.isSubmitting {
                     ProgressView(composer.attachments.isEmpty ? "Pubblicazione…" : "Caricamento allegati e invio…")
@@ -206,7 +240,7 @@ struct NewPostView: View {
     }
 
     private func publish() {
-        guard submitTask == nil, !locationRequest.isPending, composer.canSubmit else { return }
+        guard submitTask == nil, !locationRequest.isPending, !unavailableQuote, composer.canSubmit else { return }
         editing = false
         let session = store.sessionRevision
         submitTask = Task {

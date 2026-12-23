@@ -260,6 +260,7 @@ struct SearchPanel: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(person.isDeleted)
     }
 }
 

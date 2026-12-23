@@ -107,6 +107,24 @@ private final class NotificationProtocol: URLProtocol, @unchecked Sendable {
         #expect(last.items.isEmpty && last.next == nil)
     }
 
+    @Test func deletedActorLosesOnlyItsProfileLink() throws {
+        let payload = #"""
+        {
+          "notificationId": "\#(notificationID)", "notificationType": "newFollower",
+          "notificationRead": false, "notificationMessage": "Utente cancellato",
+          "notificationActor": {"personId": "\#(notificationPost)", "personStatus": "deleted",
+            "personName": "Deleted user", "personUsername": "", "personDomain": ""},
+          "notificationTarget": {"personId": "\#(notificationPost)"}
+        }
+        """#
+        let item = try JSONDecoder().decode(InboxNotification.self, from: Data(payload.utf8))
+        #expect(item.notificationActor?.isDeleted == true)
+        #expect(item.actorLabel == nil && item.notificationTarget == nil)
+        let other = payload.replacingOccurrences(of: #""notificationTarget": {"personId""#, with: #""notificationTarget": {"postId""#)
+        let post = try JSONDecoder().decode(InboxNotification.self, from: Data(other.utf8))
+        #expect(post.notificationTarget == .post(notificationPost, commentID: nil))
+    }
+
     @Test func privateShareIsNeverRoutedAsAPost() throws {
         let fixture = try #require(Bundle.module.url(forResource: "notifications", withExtension: "json", subdirectory: "Fixtures"))
         let items = try JSONDecoder().decode([InboxNotification].self, from: Data(contentsOf: fixture))

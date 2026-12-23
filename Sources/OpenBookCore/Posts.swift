@@ -77,6 +77,30 @@ public struct Post: Decodable, Identifiable, Sendable {
     public let postEditedAt: String?
     public let postSourceUri: String?
     public let postGenerator: PostGenerator?
+    private let postQuotedPost: Quote?
+
+    public var canQuote: Bool {
+        (postVisibility == "public" || postVisibility == "unlisted") && UUID(uuidString: id) != nil
+    }
+
+    public var quotedPost: Post? {
+        guard let original = postQuotedPost?.original, original.canQuote,
+              original.id.lowercased() != id.lowercased() else { return nil }
+        return original
+    }
+
+    // Only the immediate original is embedded. A malformed quote must not drop its parent.
+    private final class Quote: Decodable, Sendable {
+        let original: Post?
+
+        init(from decoder: Decoder) throws {
+            if decoder.codingPath.dropLast().contains(where: { $0.stringValue == "postQuotedPost" }) {
+                original = nil
+            } else {
+                original = try? Post(from: decoder)
+            }
+        }
+    }
     public let postCustomEmojis: [String: URL]?
     public let postAttachments: [Media]?
     public let postAttributes: Attributes

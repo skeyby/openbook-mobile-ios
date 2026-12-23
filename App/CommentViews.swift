@@ -26,14 +26,15 @@ struct CommentRow: View {
                         Avatar(url: comment.commentAuthor.personAvatar)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(comment.commentAuthor.personName).font(.headline)
-                            Text(comment.commentAuthor.handle).font(.caption).foregroundStyle(.secondary)
+                            if !comment.commentAuthor.isDeleted { Text(comment.commentAuthor.handle).font(.caption).foregroundStyle(.secondary) }
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(comment.commentAuthor.personName)
                 .accessibilityValue(comment.commentAuthor.handle)
-                .accessibilityHint("Apre il profilo dell’autore")
+                .accessibilityHint(comment.commentAuthor.isDeleted ? "" : "Apre il profilo dell’autore")
+                .disabled(comment.commentAuthor.isDeleted)
                 if comment.isOwned(by: store.currentPersonID) {
                     Menu {
                         Button("Modifica", systemImage: "pencil", action: edit)

@@ -27,6 +27,8 @@ Revisione del contratto verificata: hash, versione dichiarata ed elenco operazio
 
 ## Creazione di post
 
+Il menu di rilancio apre il compositore per citare il post originale. La bozza conserva la citazione fino alla rimozione o al reset. La scheda usa l’anteprima già disponibile nei messaggi, rispetta gli avvisi sul contenuto e apre il dettaglio senza richieste aggiuntive in elenco. L’app avvisa quando una risposta 201 non conferma la citazione e non ripete la pubblicazione.
+
 Il compositore riceve il generatore dell’app per la sessione corrente. Il calcolo dei limiti e l’invio usano la stessa bozza. Un errore di validazione conserva la bozza e il generatore. Ogni nuovo invio richiede un’azione esplicita.
 
 Solo nel dettaglio del post, dopo l’eventuale avviso sul contenuto e prima delle azioni, compare «Pubblicato tramite Nome (Piattaforma)». Come sul web, la piattaforma è facoltativa e senza nome la dicitura è nascosta. Le anteprime e gli elenchi non la mostrano.
@@ -215,6 +217,8 @@ Nella home i selettori Timeline e Mondo restano sopra la lista e una sottolineat
 ## Messaggi privati
 
 Dal menu account si aprono le conversazioni individuali. L’interlocutore è identificato confrontando i partecipanti con l’ID di /me. Le istanze senza endpoint mostrano lo stato di indisponibilità solo in questa schermata. Il polling in primo piano aggiorna la lista ogni 30 secondi e la chat visibile ogni 10. MessageHistory conserva l’ordine locale di arrivo, deduplica per UUID e segue i link validati nella direzione richiesta (before sul primo messaggio, after sull’ultimo). Un cursore scaduto permette di ripartire dagli ultimi messaggi.
+
+Nella chat attiva il dettaglio viene riletto all’apertura, al rientro e ogni minuto durante il polling incrementale. Se il cursore viene rifiutato, il controllo dei partecipanti resta attivo senza ripetere la richiesta con il cursore scaduto. Al passaggio a deleted si svuota lo storico locale e si riparte dai messaggi ancora disponibili. La conversazione resta consultabile anche se vuota. I destinatari cancellati sono esclusi dalle condivisioni.
 
 La posizione di lettura avanza fino all’ultimo messaggio ricevuto visualizzato. La conferma PATCH aggiorna lo stato della conversazione e richiede un nuovo conteggio delle notifiche. Le bozze restano in memoria per conversazione fino all’invio o alla fine della sessione. Il testo è limitato a 5.000 caratteri. Nelle conversazioni note il client rispetta conversationCanSend. Un 201 conferma il salvataggio locale anche con corpo illeggibile. Un esito incerto richiede conferma prima di riprovare.
 

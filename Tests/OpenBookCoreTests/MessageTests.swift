@@ -99,6 +99,28 @@ private final class MessageTransport: URLProtocol, @unchecked Sendable {
         return try Credentials(instance: Instance("https://example.org"), clientID: "test", token: token)
     }
 
+    @Test(arguments: ["deleted", "inactive", "active", "future", ""])
+    func participantStatusPreservesConversation(status: String) throws {
+        var actor = ["personId": fixtureID(2), "personUsername": "old", "personDomain": "example.org",
+                     "personName": "Old", "personAvatar": "https://example.org/avatar.png"]
+        let me = actor.merging(["personId": fixtureID(1)]) { _, new in new }
+        if !status.isEmpty { actor["personStatus"] = status }
+        let json: [String: Any] = ["conversationId": chatID.uuidString, "conversationType": "individual",
+                                   "conversationParticipants": [me, actor], "conversationLastMessage": NSNull(),
+                                   "conversationCanSend": status != "inactive", "conversationUnread": false]
+        let chat = try JSONDecoder().decode(Conversation.self, from: JSONSerialization.data(withJSONObject: json))
+        let person = try #require(chat.recipient(for: fixtureID(1)))
+        #expect(person.personStatus == (status.isEmpty ? nil : status))
+        #expect(chat.canSend == (status != "deleted" && status != "inactive"))
+        #expect(chat.conversationLastMessage == nil)
+        if status == "deleted" {
+            #expect(person.personName == "Utente cancellato" && person.handle.isEmpty && person.personAvatar == nil)
+            #expect(person.personUsername.isEmpty && person.personDomain.isEmpty)
+        } else {
+            #expect(person.handle == "@old@example.org")
+        }
+    }
+
     @Test func listDetailAndReadPosition() async throws {
         let auth = try credentials()
         let client = api()
@@ -228,6 +250,21 @@ private final class MessageTransport: URLProtocol, @unchecked Sendable {
             }
         }
         #expect(history.messages.map(\.id) == [first.id])
+    }
+
+    @Test func clearingDeletedParticipantDiscardsInvalidCursor() async throws {
+        let history = MessageHistory()
+        let row = try JSONDecoder().decode(PrivateMessage.self, from: sampleMessage())
+        await history.load { _ in CollectionPage(items: [row], next: nil) }
+        await history.load(silent: true) { _ in throw OpenBookError.http(422, "Cursore scaduto") }
+        #expect(history.needsRestart)
+        history.clear()
+        #expect(history.error == nil && !history.needsRestart && history.messages.isEmpty)
+        await history.load(silent: true) { page in
+            guard case .latest = page else { throw URLError(.badURL) }
+            return CollectionPage(items: [row], next: nil)
+        }
+        #expect(history.messages.first?.id == row.id)
     }
 
     @Test func clearedHistoryRejectsAnOlderResponse() async throws {

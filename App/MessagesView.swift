@@ -146,9 +146,11 @@ struct ConversationView: View {
     @State private var conversation: Conversation?
     @Bindable var draft: MessageDraft
     @State private var refreshing = false
+    @State private var refreshInFlight = false
     @State private var readPending = false
     @State private var latestVisible: UUID?
     @State private var confirmed: UUID?
+    @State private var nextDetailRefresh = ContinuousClock.now
     @State private var detailRevision = 0
     @State private var atBottom = true
     @State private var rowHeights: [UUID: CGFloat] = [:]
@@ -170,20 +172,29 @@ struct ConversationView: View {
     var body: some View {
         VStack(spacing: 0) {
             if let person = conversation?.recipient(for: account) {
-                Button { navigation.path.append(.person(person.id)) } label: {
+                if person.isDeleted {
                     HStack {
-                        Avatar(url: person.personAvatar, size: 34)
-                        VStack(alignment: .leading) {
-                            Text(person.personName).font(.headline)
-                            Text(person.handle).font(.caption).foregroundStyle(.secondary)
-                        }
+                        Avatar(url: nil, size: 34)
+                        Text(person.personName).font(.headline)
                         Spacer()
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                     }
-                    .contentShape(Rectangle())
+                    .padding(.horizontal).padding(.bottom, 8)
+                } else {
+                    Button { navigation.path.append(.person(person.id)) } label: {
+                        HStack {
+                            Avatar(url: person.personAvatar, size: 34)
+                            VStack(alignment: .leading) {
+                                Text(person.personName).font(.headline)
+                                Text(person.handle).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal).padding(.bottom, 8)
                 }
-                .buttonStyle(.plain)
-                .padding(.horizontal).padding(.bottom, 8)
                 Divider()
             }
             if let problem = loadError ?? history.error {
@@ -205,7 +216,10 @@ struct ConversationView: View {
                 Text(sendError).font(.footnote).foregroundStyle(.secondary).padding(.horizontal)
             }
             if let conversation {
-                if conversation.conversationCanSend {
+                if conversation.recipient(for: account)?.isDeleted == true {
+                    Label("Utente cancellato. Conversazione in sola lettura.", systemImage: "lock")
+                        .font(.footnote).foregroundStyle(.secondary).padding()
+                } else if conversation.canSend {
                     MessageComposerBar(draft: draft, send: send)
                 } else {
                     Text("Invio non disponibile in questa conversazione.").font(.footnote).padding()
@@ -223,8 +237,11 @@ struct ConversationView: View {
             guard active else { return }
             if session == nil { session = store.sessionRevision }
             if store.currentPersonID == nil { await store.loadCurrentPerson() }
+            nextDetailRefresh = .now
             while !Task.isCancelled {
-                if loadError == nil && history.error == nil && (!draft.sending || conversation == nil) {
+                // A removed message can invalidate the cursor before we learn about the deletion.
+                let checkParticipant = history.needsRestart && ContinuousClock.now >= nextDetailRefresh
+                if loadError == nil && (history.error == nil || checkParticipant) && (!draft.sending || conversation == nil) {
                     await refresh(silent: conversation != nil)
                 }
                 do { try await Task.sleep(for: .seconds(10)) } catch { return }
@@ -329,7 +346,7 @@ struct ConversationView: View {
     }
 
     private func loadOlder(_ proxy: ScrollViewProxy) async {
-        guard active, !refreshing, !history.fetching, let first = history.messages.first else { return }
+        guard active, !refreshInFlight, !history.fetching, let first = history.messages.first else { return }
         defer { runPendingRefresh() }
         await history.load(previous: true) { page in
             try await store.api.messages(id, page: page, credentials: credentials())
@@ -345,9 +362,11 @@ struct ConversationView: View {
     }
 
     private func refresh(restart: Bool = false, silent: Bool = false) async {
-        guard !refreshing, !history.fetching, active else { return }
+        guard !refreshInFlight, !history.fetching, active else { return }
+        refreshInFlight = true
         if !silent { refreshing = true }
         defer {
+            refreshInFlight = false
             if !silent { refreshing = false }
             runPendingRefresh()
         }
@@ -356,7 +375,7 @@ struct ConversationView: View {
                 await store.loadCurrentPerson()
                 guard store.currentPersonID != nil else { throw OpenBookError.message("Identità non disponibile.") }
             }
-            if conversation == nil || restart {
+            if conversation == nil || restart || ContinuousClock.now >= nextDetailRefresh {
                 let revision = detailRevision
                 let detail = try await store.api.conversation(id, credentials: credentials())
                 try Task.checkCancellation()
@@ -365,16 +384,20 @@ struct ConversationView: View {
                     throw OpenBookError.message("Conversazione non disponibile.")
                 }
                 store.rememberConversation(id, with: personID)
-                if revision == detailRevision {
-                    conversation = detail
+                if revision == detailRevision || recipient.isDeleted {
+                    apply(detail)
+                    nextDetailRefresh = .now + .seconds(60)
                     confirmed = detail.conversationLastReadMessageId
                 }
             }
             if loadError != nil { loadError = nil }
+            // An unrelated cursor error still requires an explicit restart.
+            guard restart || !history.needsRestart else { return }
             let previousLast = history.messages.last?.messageId
             await history.load(restart: restart, silent: silent) { page in
                 try await store.api.messages(id, page: page, credentials: credentials())
             }
+            if history.needsRestart { nextDetailRefresh = .now }
             if let focus, !focusAttempted, history.error == nil {
                 seeking = true
                 defer { seeking = false }
@@ -410,6 +433,20 @@ struct ConversationView: View {
         }
     }
 
+    private func apply(_ detail: Conversation) {
+        if detail.recipient(for: account)?.isDeleted == true {
+            detailRevision += 1
+            if conversation?.recipient(for: account)?.isDeleted != true {
+                history.clear()
+                latestVisible = nil
+                focusedMessage = nil
+                readError = false
+            }
+        }
+        conversation = detail
+        store.conversations.replaceIfPresent(detail)
+    }
+
     private func acknowledge() async {
         guard !readPending, active, !seeking, conversation != nil else { return }
         readPending = true
@@ -423,11 +460,12 @@ struct ConversationView: View {
                 }
                 let auth = try await credentials()
                 guard active, latestVisible == visible else { return }
+                let revision = detailRevision
                 let updated = try await store.api.conversation(id, readThrough: visible, credentials: auth)
-                guard session == store.sessionRevision, conversation != nil else { return }
+                guard session == store.sessionRevision, conversation != nil, revision == detailRevision else { return }
                 confirmed = updated.conversationLastReadMessageId ?? visible
                 detailRevision += 1
-                conversation = updated
+                apply(updated)
                 readError = false
                 await store.notificationInbox.refreshCount(replacing: true, credentials: credentials)
                 if latestVisible == visible { break }
@@ -445,23 +483,29 @@ struct ConversationView: View {
     }
 
     private func send() async {
-        guard active, !draft.sending, conversation?.conversationCanSend == true else { return }
+        guard active, !draft.sending, conversation?.canSend == true else { return }
         draft.sending = true
         defer { draft.sending = false }
         do {
             let auth = try await credentials()
+            guard active, conversation?.canSend == true else { return }
             _ = try await store.api.sendMessage(draft.text, to: .conversation(id), credentials: auth)
             guard session == store.sessionRevision else { return }
             draft.text = ""
             draft.uncertain = false
             draft.error = nil
             atBottom = true
-            if history.fetching || refreshing {
+            if history.fetching || refreshInFlight {
                 refreshAfterSend = true
             } else {
                 await refresh()
             }
         } catch {
+            guard session == store.sessionRevision else { return }
+            if case OpenBookError.http(403, _) = error {
+                nextDetailRefresh = .now
+                await refresh(silent: true)
+            }
             if case OpenBookError.http(404, _) = error {
                 conversation = nil
                 history.clear()
@@ -574,10 +618,15 @@ struct MessageSearchView: View {
     private func contacts(_ profiles: [PersonReference]) -> [MessageContact] {
         var seen = Set<UUID>()
         return profiles.compactMap { person in
-            guard let id = UUID(uuidString: person.id), person.id.lowercased() != store.currentPersonID?.lowercased(),
+            guard !person.isDeleted, let id = UUID(uuidString: person.id), person.id.lowercased() != store.currentPersonID?.lowercased(),
                   seen.insert(id).inserted else { return nil }
             return MessageContact(id: id, name: person.personName, handle: person.handle, avatar: person.personAvatar)
         }
+    }
+
+    private var recent: [Conversation] {
+        guard let account = store.currentPersonID else { return [] }
+        return store.conversations.items.filter { $0.recipient(for: account)?.isDeleted == false }
     }
 
     private func row(_ contact: MessageContact, canSend: Bool) -> some View {
@@ -594,11 +643,11 @@ struct MessageSearchView: View {
             switch search.state {
             case .idle:
                 if search.request != nil { ProgressView() }
-                else if select != nil, let account = store.currentPersonID, !store.conversations.items.isEmpty {
+                else if select != nil, let account = store.currentPersonID, !recent.isEmpty {
                     Section("Conversazioni recenti") {
-                        ForEach(store.conversations.items) { chat in
+                        ForEach(recent) { chat in
                             if let person = chat.recipient(for: account), let id = UUID(uuidString: person.id) {
-                                row(MessageContact(id: id, name: person.personName, handle: person.handle, avatar: person.personAvatar), canSend: chat.conversationCanSend)
+                                row(MessageContact(id: id, name: person.personName, handle: person.handle, avatar: person.personAvatar), canSend: chat.canSend)
                             }
                         }
                     }
@@ -618,7 +667,7 @@ struct MessageSearchView: View {
                     let chat = store.conversations.items.first {
                         $0.recipient(for: store.currentPersonID ?? "")?.id.lowercased() == contact.id.uuidString.lowercased()
                     }
-                    row(contact, canSend: chat?.conversationCanSend ?? true)
+                    row(contact, canSend: chat?.canSend ?? true)
                 }
             }
         }

@@ -137,15 +137,18 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
     @Test func videoMultipartIncludesCoordinatesAndGeneratorInPostMetadataAndSize() throws {
         let video = try attachment("video bytes", mime: "video/mp4", fileExtension: "mp4")
         let location = try #require(PostCoordinates(latitude: 60.1708, longitude: 24.9375))
+        let quote = UUID()
         let draft = try NewPost(content: "Video", visibility: .public,
                                 attachments: [NewPostAttachment(filePart: "attachment1")], location: location,
-                                generator: PostGenerator(name: "OpenBook Mobile", platform: "macOS", version: "0.1.0"))
+                                generator: PostGenerator(name: "OpenBook Mobile", platform: "macOS", version: "0.1.0"),
+                                quotedPostID: quote)
         let body = try MultipartPost(draft: draft, files: [video])
         let bytes = try Data(contentsOf: body.url)
         #expect(try MultipartPost.bodyByteCount(draft: draft, files: [video]) == Int64(bytes.count))
         let text = String(decoding: bytes, as: UTF8.self)
         let json = text.components(separatedBy: "\r\n\r\n")[1].components(separatedBy: "\r\n--")[0]
         let object = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        #expect(object["postQuotedPostId"] as? String == quote.uuidString.lowercased())
         let generator = try #require(object["postGenerator"] as? [String: String])
         #expect(generator == ["name": "OpenBook Mobile", "platform": "macOS", "version": "0.1.0"])
         let attributes = try #require(object["postAttributes"] as? [String: Any])

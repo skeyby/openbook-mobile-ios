@@ -31,6 +31,11 @@ public final class PostManagement {
         guard !deleted.contains(post.id) else { return nil }
         return (updates[post.id] ?? post).preservingFeedContext(of: post)
     }
+    public func currentQuotablePost(_ post: Post) -> Post? {
+        guard let value = current(post), value.canQuote else { return nil }
+        return value
+    }
+
     public func ingest(_ posts: [Post], ifRevision expected: Int) {
         guard expected == revision else { return }
         for post in posts where updates[post.id] != nil && !pending.contains(post.id) {

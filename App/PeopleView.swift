@@ -19,7 +19,7 @@ struct PeopleView: View {
         List {
             Section {
                 ForEach(people) { person in
-                    NavigationLink(value: AppRoute.person(person.id)) { PersonReferenceRow(person: person) }
+                    PersonReferenceLink(person: person)
                 }
             } footer: { Text("Le liste remote possono essere incomplete: mostrano solo persone note a questa istanza.") }
             if loading && !hasNext { ProgressView("Caricamento…") }
@@ -87,10 +87,22 @@ struct PersonReferenceRow: View {
             Avatar(url: person.personAvatar)
             VStack(alignment: .leading, spacing: 4) {
                 Text(person.personName).font(.headline)
-                Text(person.handle).font(.caption).foregroundStyle(.secondary)
+                if !person.isDeleted { Text(person.handle).font(.caption).foregroundStyle(.secondary) }
             }
             .lineLimit(singleLine ? 1 : nil)
         }
         .padding(.vertical, 4)
+    }
+}
+
+struct PersonReferenceLink: View {
+    let person: PersonReference
+
+    var body: some View {
+        if person.isDeleted {
+            PersonReferenceRow(person: person)
+        } else {
+            NavigationLink(value: AppRoute.person(person.id)) { PersonReferenceRow(person: person) }
+        }
     }
 }

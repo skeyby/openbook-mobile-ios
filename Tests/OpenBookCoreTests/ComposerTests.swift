@@ -9,6 +9,7 @@ private final class CreationBackend: @unchecked Sendable {
         var valid = true
         var content: String?
         var visibility: String?
+        var quote: String?
         var generator: [String: String]?
         var fields: Set<String> = []
         var location: PostCoordinates?
@@ -42,6 +43,7 @@ private final class CreationBackend: @unchecked Sendable {
             && request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token"
             && request.value(forHTTPHeaderField: "Content-Type") == "application/json"
         value.fields = Set(body?.keys.map { $0 } ?? [])
+        value.quote = body?["postQuotedPostId"] as? String
         value.generator = body?["postGenerator"] as? [String: String]
         value.content = body?["postContent"] as? String
         value.visibility = body?["postVisibility"] as? String
@@ -65,6 +67,9 @@ private final class CreationProtocol: URLProtocol, @unchecked Sendable {
         let status: Int
         let data: Data
         switch mode {
+        case "restricted-quote" where recorded.quote != nil:
+            status = 422
+            data = Data(#"{"errors":{"postQuotedPostId":["Originale non disponibile."]}}"#.utf8)
         case "invalid-generator" where recorded.requests == 1:
             status = 422
             data = Data(#"{"errors":{"postGenerator.version":["Versione non valida."]}}"#.utf8)
@@ -123,6 +128,70 @@ private final class CreationProtocol: URLProtocol, @unchecked Sendable {
         #expect(recorded.content == text)
         #expect(recorded.visibility == visibility.rawValue)
         #expect(recorded.requests == 1)
+    }
+
+    private func postJSON() throws -> [String: Any] {
+        let url = try #require(Bundle.module.url(forResource: "created-post", withExtension: "json", subdirectory: "Fixtures"))
+        return try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    }
+
+    private func decodePost(_ json: [String: Any]) throws -> Post {
+        try JSONDecoder().decode(Post.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    @Test func onlyImmediateVisibleQuoteIsExposed() throws {
+        var parent = try postJSON()
+        var child = parent
+        child["postId"] = UUID().uuidString
+        child["postVisibility"] = "unlisted"
+        child["postCW"] = true
+        child["postQuotedPost"] = parent
+        parent["postQuotedPost"] = child
+        let outer = try decodePost(parent)
+        let quoted = try #require(outer.quotedPost)
+        #expect(quoted.quotedPost == nil)
+        if case .warning = SharedPostPreview(quoted).body {} else { Issue.record("Protected preview") }
+        child["postVisibility"] = "followers"
+        parent["postQuotedPost"] = child
+        #expect(try decodePost(parent).quotedPost == nil)
+        #expect(try !decodePost(child).canQuote)
+        parent["postQuotedPost"] = ["invalid": true]
+        #expect(try decodePost(parent).quotedPost == nil)
+    }
+
+    @Test func legacyCreationWithoutEmbeddedQuoteIsStillFinal() async throws {
+        let (key, api, credentials) = try setup()
+        var source = try postJSON()
+        source["postId"] = UUID().uuidString.lowercased()
+        let composer = PostComposer(api: api)
+        composer.setQuote(try decodePost(source))
+        composer.content = "Testo"
+        let result = await composer.submit { credentials }
+        #expect(result?.post != nil && result?.post?.quotedPost == nil)
+        #expect(!composer.canSubmit && !composer.uncertain)
+        #expect(await composer.submit { credentials } == nil)
+        #expect(CreationBackend.shared.state(key).requests == 1)
+    }
+
+    @Test func quoteRejectionKeepsDraftAndRequiresExplicitRemoval() async throws {
+        let (key, api, credentials) = try setup(mode: "restricted-quote")
+        let original = try decodePost(postJSON())
+        let composer = PostComposer(api: api)
+        composer.setQuote(original)
+        #expect(composer.hasDraft && !composer.canSubmit)
+        composer.content = "Commento"
+        #expect(await composer.submit { credentials } == nil)
+        let request = CreationBackend.shared.state(key)
+        #expect(request.requests == 1 && request.quote == original.id)
+        #expect(request.fields == ["postContent", "postVisibility", "postQuotedPostId"])
+        #expect(composer.quotedPost?.id == original.id && composer.content == "Commento" && !composer.uncertain)
+        composer.setQuote(nil)
+        #expect(await composer.submit { credentials } != nil)
+        #expect(CreationBackend.shared.state(key).quote == nil)
+        composer.reset()
+        composer.setQuote(original)
+        composer.reset()
+        #expect(!composer.hasDraft && composer.quotedPost == nil)
     }
 
     @Test func generatorWithLegacyResponse() async throws {

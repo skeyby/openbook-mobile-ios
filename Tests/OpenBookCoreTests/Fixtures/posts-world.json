@@ -6,6 +6,7 @@
       "personId": "01900000-0000-7000-8000-000000000001",
       "personUsername": "alex",
       "personDomain": "example.org",
+      "personStatus": "active",
       "personName": "Alex Example",
       "personAvatar": "https://example.org/images/alex.png"
     },

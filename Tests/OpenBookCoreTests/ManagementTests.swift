@@ -132,8 +132,11 @@ private final class ManagementProtocol: URLProtocol, @unchecked Sendable {
         let (key, api, credentials, post) = try setup()
         let editor = PostEditor(postID: post.id, currentPersonID: post.postAuthor.id, api: api)
         await editor.load { credentials }
+        let management = PostManagement(api: api)
+        #expect(management.currentQuotablePost(post) != nil)
         editor.visibility = .followers
-        #expect(await editor.save(using: PostManagement(api: api)) { credentials })
+        #expect(await editor.save(using: management) { credentials })
+        #expect(management.currentQuotablePost(post) == nil)
         #expect(ManagementBackend.shared.state(key).lastPatch == ["postVisibility": "followers"])
     }
 
@@ -180,6 +183,7 @@ private final class ManagementProtocol: URLProtocol, @unchecked Sendable {
         management.ingest([post], ifRevision: oldRead)
         management.ingest([post], ifRevision: management.revision)
         #expect(management.current(post) == nil)
+        #expect(management.currentQuotablePost(post) == nil)
         #expect(ManagementBackend.shared.state(key).valid)
         #expect(ManagementBackend.shared.state(key).deletes == 1)
     }

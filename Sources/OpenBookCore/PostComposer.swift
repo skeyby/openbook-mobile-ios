@@ -30,9 +30,10 @@ public struct NewPost: Encodable, Sendable {
     public let postAttachments: [NewPostAttachment]?
     public let postAttributes: Attributes?
     public let postGenerator: PostGenerator?
+    public let postQuotedPostId: String?
 
     public init(content: String, visibility: PostVisibility, attachments: [NewPostAttachment]? = nil,
-                location: PostCoordinates? = nil, generator: PostGenerator? = nil) throws {
+                location: PostCoordinates? = nil, generator: PostGenerator? = nil, quotedPostID: UUID? = nil) throws {
         let hasText = !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         guard hasText || (content.isEmpty && !(attachments?.isEmpty ?? true)) else {
             throw OpenBookError.message("Scrivi il testo del post prima di pubblicare.")
@@ -41,6 +42,7 @@ public struct NewPost: Encodable, Sendable {
         postVisibility = visibility
         postAttachments = attachments
         postGenerator = generator
+        postQuotedPostId = quotedPostID?.uuidString.lowercased()
         postAttributes = location.map { Attributes(postLocation: $0) }
     }
 }
@@ -72,6 +74,14 @@ public final class PostComposer {
     public var visibility: PostVisibility = .public
     public var isImporting = false
     public private(set) var attachments: [DraftAttachment] = []
+    public private(set) var quotedPost: Post?
+
+    public func setQuote(_ post: Post?) {
+        guard !isBusy, !uncertain, publication == nil, post?.canQuote != false else { return }
+        quotedPost = post
+        errorMessage = nil
+    }
+
     public private(set) var location: PostCoordinates?
     public private(set) var uploadLimits: InstanceUploadLimits?
     public func setUploadLimits(_ limits: InstanceUploadLimits?) { uploadLimits = limits }
@@ -99,7 +109,7 @@ public final class PostComposer {
         self.generator = generator
     }
 
-    public var hasDraft: Bool { !content.isEmpty || !attachments.isEmpty || location != nil }
+    public var hasDraft: Bool { !content.isEmpty || !attachments.isEmpty || location != nil || quotedPost != nil }
     public var isBusy: Bool { isSubmitting || isImporting }
     public var canSubmit: Bool {
         !isBusy && !uncertain && publication == nil &&
@@ -167,7 +177,8 @@ public final class PostComposer {
     private func makeDraft(files: [DraftAttachment]) throws -> NewPost {
         let metadata = try files.enumerated().map { try NewPostAttachment(filePart: "attachment\($0.offset + 1)", altText: $0.element.altText) }
         return try NewPost(content: content, visibility: visibility, attachments: files.isEmpty ? nil : metadata,
-                           location: location, generator: generator)
+                           location: location, generator: generator,
+                           quotedPostID: quotedPost.flatMap { UUID(uuidString: $0.id) })
     }
     private func validate(files: [DraftAttachment], draft: NewPost, limits: InstanceUploadLimits?) throws {
         if files.isEmpty {
@@ -183,7 +194,7 @@ public final class PostComposer {
     public func allowAnotherAttempt() { guard !isSubmitting else { return }; uncertain = false }
     public func reset() {
         guard !isBusy else { return }
-        content = ""; visibility = .public; attachments = []; location = nil
+        content = ""; visibility = .public; attachments = []; location = nil; quotedPost = nil
         errorMessage = nil; uncertain = false; publication = nil
     }
 }

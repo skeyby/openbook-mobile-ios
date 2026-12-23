@@ -11,6 +11,10 @@ public struct Conversation: Decodable, Identifiable, Sendable {
     public let conversationCanSend: Bool
     public let conversationLastMessage: PrivateMessage?
 
+    public var canSend: Bool {
+        conversationCanSend && !conversationParticipants.contains(where: \.isDeleted)
+    }
+
     public func recipient(for account: String) -> PersonReference? {
         guard conversationType == "individual", conversationParticipants.count == 2,
               conversationParticipants.contains(where: { $0.id.lowercased() == account.lowercased() }) else { return nil }
@@ -255,6 +259,9 @@ public final class MessageHistory {
 
     public func clear() {
         revision += 1
+        needsRestart = false
+        error = nil
+        accessLost = false
         dayStarts = [:]
         messages = []
         older = nil

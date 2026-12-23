@@ -46,7 +46,7 @@ public struct InboxNotification: Decodable, Identifiable, Sendable {
     }
 
     public var actorLabel: String? {
-        guard let actor = notificationActor else { return nil }
+        guard let actor = notificationActor, !actor.isDeleted else { return nil }
         // Account moves can identify the sender by handle and name a second account.
         if notificationMessage.contains(actor.handle) { return actor.handle }
         let name = actor.personName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -67,7 +67,12 @@ public struct InboxNotification: Decodable, Identifiable, Sendable {
         notificationRead = try values.decode(Bool.self, forKey: .notificationRead)
         notificationMessage = try values.decode(String.self, forKey: .notificationMessage)
         notificationActor = try? values.decodeIfPresent(PersonReference.self, forKey: .notificationActor)
-        notificationTarget = try? values.decodeIfPresent(Destination.self, forKey: .notificationTarget)
+        let target = try? values.decodeIfPresent(Destination.self, forKey: .notificationTarget)
+        if case .person(let id) = target, let actor = notificationActor, actor.isDeleted, actor.id.lowercased() == id {
+            notificationTarget = nil
+        } else {
+            notificationTarget = target
+        }
     }
 }
 

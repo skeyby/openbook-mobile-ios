@@ -11,8 +11,9 @@ The project is in early development and follows an evolving, experimental REST A
 - Unified profile and hashtag search, followed hashtags and trending tags.
 - Follow/unfollow, pending follow state, and approval or rejection of incoming follow requests.
 - Post details, likes and manual boosts, with shared state across screens.
+- Quoted post previews and **Cita post** in the sharing menu for public and unlisted posts outside private communities. Older servers may publish the text without the quote.
 - Save posts and profiles to collections, and browse collections shared by other profiles.
-- Private conversations with recipient search, profile shortcuts, paginated history, text messages, private sharing of posts, profiles and hashtags, and read tracking.
+- Private conversations with recipient search, profile shortcuts, paginated history, text messages, private sharing of posts, profiles and hashtags, and read tracking. Conversations with deleted participants are read-only and show the remaining history.
 - Notifications with an unread badge, links to posts, comments, profiles and private messages, and individual or bulk read controls.
 - Paginated comments and nested replies, with Markdown, custom emoji and existing attachments; edit or delete your own comments.
 - Post creation with public, unlisted or followers-only visibility, optional location, photo/video/audio attachments, alternative descriptions and attachment ordering.
@@ -70,7 +71,7 @@ This is an early client, not a complete implementation of every OpenBook feature
 
 - Profile editing is not implemented. Profile search requires an instance that exposes the search endpoint.
 - Comment likes are displayed as server-provided state/counts; the API does not yet expose comment-like actions. Comments and sibling replies are shown oldest first. Replies are grouped under their parent with indentation and a thread line; visual indentation is capped on deep threads to keep text readable.
-- Comment attachments, polls and quotes cannot be created. Basic post editing does not change attachments; unsupported post types may be rejected by the server.
+- Comment attachments and polls cannot be created. Basic post editing does not change attachments; unsupported post types may be rejected by the server.
 - Remote profiles and relationship lists contain what the authenticated instance knows and may be incomplete.
 - Biographies support native Markdown rendering. Custom emoji are static; unknown or unavailable emoji retain their shortcode. Author references in lists do not include an emoji map.
 - Markdown images appear as linked alternative text. Code and link labels retain literal emoji shortcodes. Tables have no dedicated table layout.

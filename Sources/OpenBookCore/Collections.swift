@@ -84,6 +84,10 @@ public final class CollectionPages<Item: Identifiable & Sendable> where Item.ID 
 
     public init() {}
 
+    public func replaceIfPresent(_ item: Item) {
+        if let index = items.firstIndex(where: { $0.id == item.id }) { items[index] = item }
+    }
+
     @discardableResult
     public func load(reset: Bool, fetch: (URL?) async throws -> CollectionPage<Item>) async -> Bool {
         guard !isLoading, reset || (next != nil && !retryFromStart) else { return false }
