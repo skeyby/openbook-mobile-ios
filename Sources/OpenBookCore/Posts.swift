@@ -3,9 +3,9 @@ import Foundation
 public enum PostEngine: String, CaseIterable, Identifiable, Sendable {
     case timeline, world
     public var id: String { rawValue }
-    public var title: String { self == .timeline ? "Timeline" : "Mondo" }
+    public var title: String { self == .timeline ? L10n.text("home.timeline") : L10n.text("home.world") }
     public var summary: String {
-        self == .timeline ? "I post della tua timeline" : "Post pubblici remoti presenti nell’istanza"
+        self == .timeline ? L10n.text("home.timelineDescription") : L10n.text("home.worldDescription")
     }
     public var sort: String { self == .timeline ? "postTimelineAt" : "postPublishedAt" }
 }

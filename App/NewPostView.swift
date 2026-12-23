@@ -26,9 +26,9 @@ struct NewPostView: View {
                     if composer.quotedPost != nil {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Label("Post citato", systemImage: "quote.bubble").font(.subheadline.weight(.medium))
+                                Label(L10n.text("quote.title"), systemImage: "quote.bubble").font(.subheadline.weight(.medium))
                                 Spacer()
-                                Button("Rimuovi citazione", systemImage: "xmark.circle.fill") { composer.setQuote(nil) }
+                                Button(L10n.text("quote.remove"), systemImage: "xmark.circle.fill") { composer.setQuote(nil) }
                                     .labelStyle(.iconOnly)
                                     .foregroundStyle(.secondary)
                                     .frame(minWidth: 44, minHeight: 44)
@@ -36,10 +36,10 @@ struct NewPostView: View {
                             }
                             if let original = currentQuote {
                                 QuotedPostCard(post: original, interactive: false)
-                                Text("Le istanze meno recenti potrebbero pubblicare il tuo post senza la citazione.")
+                                Text(L10n.text("quote.legacy"))
                                     .font(.caption).foregroundStyle(.secondary)
                             } else {
-                                Text("Il post non è più disponibile. Rimuovi la citazione per pubblicare.")
+                                Text(L10n.text("quote.missing"))
                                     .font(.footnote).foregroundStyle(.secondary)
                             }
                         }
@@ -53,37 +53,37 @@ struct NewPostView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(composer.quotedPost == nil ? "Nuovo post" : "Cita post")
+            .navigationTitle(composer.quotedPost == nil ? L10n.text("composer.new") : L10n.text("quote.action"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annulla") {
+                    Button(L10n.text("action.cancel")) {
                         if composer.hasDraft { confirmDiscard = true }
                         else { composer.reset(); close() }
                     }.disabled(composer.isBusy)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Pubblica") { publish() }
+                    Button(L10n.text("composer.publish")) { publish() }
                         .buttonStyle(.borderedProminent)
                         .disabled(!composer.canSubmit || unavailableQuote || locationRequest.isPending || submitTask != nil)
                 }
             }
-            .confirmationDialog("Eliminare la bozza?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Elimina bozza", role: .destructive) { composer.reset(); close() }
-                Button("Continua a scrivere", role: .cancel) { }
+            .confirmationDialog(L10n.text("draft.discardPrompt"), isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button(L10n.text("draft.discard"), role: .destructive) { composer.reset(); close() }
+                Button(L10n.text("composer.continue"), role: .cancel) { }
             }
-            .confirmationDialog("Il post potrebbe essere già stato pubblicato", isPresented: $confirmRetry, titleVisibility: .visible) {
+            .confirmationDialog(L10n.text("composer.uncertain"), isPresented: $confirmRetry, titleVisibility: .visible) {
                 if unavailableQuote {
-                    Button("Rimuovi citazione e modifica") {
+                    Button(L10n.text("quote.removeEdit")) {
                         composer.allowAnotherAttempt()
                         composer.setQuote(nil)
                     }
                 } else {
-                    Button("Pubblica di nuovo") { composer.allowAnotherAttempt(); publish() }
+                    Button(L10n.text("composer.republish")) { composer.allowAnotherAttempt(); publish() }
                 }
-            } message: { Text("Se il precedente invio è riuscito, pubblicando di nuovo creerai un duplicato.") }
+            } message: { Text(L10n.text("composer.duplicate")) }
         }
         .interactiveDismissDisabled(composer.hasDraft || composer.isBusy)
         #if os(macOS)
@@ -113,7 +113,7 @@ struct NewPostView: View {
             .focused($editing)
             .overlay(alignment: .topLeading) {
                 if composer.content.isEmpty {
-                    Text(composer.quotedPost == nil ? "Che cosa vuoi condividere?" : "Aggiungi un commento…")
+                    Text(composer.quotedPost == nil ? L10n.text("composer.placeholder") : L10n.text("composer.addComment"))
                         .font(.body)
                         .foregroundStyle(.secondary)
                         .padding(.leading, 5)
@@ -132,7 +132,7 @@ struct NewPostView: View {
                     .strokeBorder(.primary.opacity(0.08), lineWidth: 1)
                     .allowsHitTesting(false)
             }
-            .accessibilityLabel("Testo del nuovo post")
+            .accessibilityLabel(L10n.text("composer.body"))
             .disabled(composer.isBusy)
     }
 
@@ -152,12 +152,12 @@ struct NewPostView: View {
                         .textSelection(.enabled)
                 }
                 if composer.uncertain {
-                    Button("Chiudi e controlla la timeline", action: checkTimeline)
-                    Button(unavailableQuote ? "Modifica la bozza" : "Invia di nuovo") { confirmRetry = true }
+                    Button(L10n.text("composer.check"), action: checkTimeline)
+                    Button(unavailableQuote ? L10n.text("draft.edit") : L10n.text("action.resend")) { confirmRetry = true }
                 }
                 if composer.isSubmitting {
-                    ProgressView(composer.attachments.isEmpty ? "Pubblicazione…" : "Caricamento allegati e invio…")
-                    Button("Interrompi invio") { submitTask?.cancel() }
+                    ProgressView(composer.attachments.isEmpty ? L10n.text("status.publishing") : L10n.text("composer.uploading"))
+                    Button(L10n.text("composer.stop")) { submitTask?.cancel() }
                 }
             }
             .font(.footnote)
@@ -169,20 +169,20 @@ struct NewPostView: View {
 
     private var postSettings: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Impostazioni del post")
+            Text(L10n.text("composer.settings"))
                 .font(.subheadline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 10) {
                 ViewThatFits(in: .horizontal) {
                     HStack {
-                        Label("Visibilità", systemImage: "eye")
+                        Label(L10n.text("field.visibility"), systemImage: "eye")
                             .fixedSize(horizontal: true, vertical: false)
                             .accessibilityHidden(true)
                         Spacer()
                         visibilityPicker
                     }
                     VStack(alignment: .leading, spacing: 6) {
-                        Label("Visibilità", systemImage: "eye")
+                        Label(L10n.text("field.visibility"), systemImage: "eye")
                             .accessibilityHidden(true)
                         visibilityPicker
                     }
@@ -197,7 +197,7 @@ struct NewPostView: View {
     }
 
     private var visibilityPicker: some View {
-        Picker("Visibilità", selection: $composer.visibility) {
+        Picker(L10n.text("field.visibility"), selection: $composer.visibility) {
             ForEach(PostVisibility.allCases) { visibility in
                 Text(visibility.title).tag(visibility)
             }
@@ -210,7 +210,7 @@ struct NewPostView: View {
     private var locationControl: some View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle(isOn: Binding(get: { locationRequest.isPending || composer.location != nil }, set: setLocation)) {
-                Label("Aggiungi località al post", systemImage: "mappin.and.ellipse")
+                Label(L10n.text("location.add"), systemImage: "mappin.and.ellipse")
                     .labelStyle(.titleAndIcon)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -218,9 +218,9 @@ struct NewPostView: View {
             .disabled(composer.isBusy || composer.uncertain || composer.publication != nil || submitTask != nil)
             .accessibilityIdentifier("post-location-toggle")
             if locationRequest.isPending {
-                ProgressView("Ricerca della posizione…").controlSize(.small)
+                ProgressView(L10n.text("location.locating")).controlSize(.small)
             }
-            Text(locationRequest.message ?? "L’istanza usa le coordinate inviate con il post per trovare una città vicina.")
+            Text(locationRequest.message ?? L10n.text("location.hint"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }

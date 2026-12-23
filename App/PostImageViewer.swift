@@ -41,15 +41,15 @@ struct PostImageViewer: View {
                         zoomableImage(image, viewport: geometry.size)
                     case .failure:
                         VStack(spacing: 16) {
-                            Label("Immagine non disponibile", systemImage: "photo")
-                            Button("Riprova") { retryID = UUID() }.buttonStyle(.bordered)
+                            Label(L10n.text("image.unavailable"), systemImage: "photo")
+                            Button(L10n.text("action.retry")) { retryID = UUID() }.buttonStyle(.bordered)
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Rectangle())
                         .gesture(dismissGesture)
                     default:
-                        ProgressView("Caricamento immagine…").tint(.white).foregroundStyle(.white)
+                        ProgressView(L10n.text("image.loading")).tint(.white).foregroundStyle(.white)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .contentShape(Rectangle())
                             .gesture(dismissGesture)
@@ -70,7 +70,7 @@ struct PostImageViewer: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(.white)
-            .accessibilityLabel("Chiudi immagine")
+            .accessibilityLabel(L10n.text("image.close"))
             .keyboardShortcut(.cancelAction)
             .padding(16)
         }
@@ -106,8 +106,8 @@ struct PostImageViewer: View {
             }
             .onChange(of: viewport) { _, size in zoom.constrain(imageSize: imageSize, viewport: size) }
             .accessibilityLabel(selection.description)
-            .accessibilityValue("Zoom \(Int(zoom.scale * 100)) per cento")
-            .accessibilityHint("Allarga con due dita per ingrandire. Doppio tocco per ingrandire o ripristinare. Alla dimensione iniziale, scorri verso il basso per chiudere.")
+            .accessibilityValue(L10n.text("image.zoom", Int(zoom.scale * 100)))
+            .accessibilityHint(L10n.text("image.gestures"))
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: zoom.magnify(to: zoom.scale + 1, imageSize: imageSize, viewport: viewport)
@@ -115,7 +115,7 @@ struct PostImageViewer: View {
                 @unknown default: break
                 }
             }
-            .accessibilityAction(named: Text("Ripristina zoom")) { zoom.reset() }
+            .accessibilityAction(named: Text(L10n.text("image.reset"))) { zoom.reset() }
     }
 
     private func imageGesture(viewport: CGSize) -> some Gesture {

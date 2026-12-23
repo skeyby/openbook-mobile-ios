@@ -7,9 +7,9 @@ struct PrivateShareMenu: View {
 
     var body: some View {
         Menu {
-            Button("Invia in privato", systemImage: "envelope") { presenting = true }
+            Button(L10n.text("share.private"), systemImage: "envelope") { presenting = true }
         } label: {
-            Label("Condividi", systemImage: "square.and.arrow.up")
+            Label(L10n.text("action.share"), systemImage: "square.and.arrow.up")
         }
         .sheet(isPresented: $presenting) { PrivateShareSheet(share: share) }
     }
@@ -35,30 +35,30 @@ struct PrivateShareSheet: View {
                 if let contact {
                     compose(contact)
                 } else if store.conversations.messagingUnavailable {
-                    ContentUnavailableView("Messaggi non disponibili", systemImage: "envelope")
+                    ContentUnavailableView(L10n.text("messages.unavailable"), systemImage: "envelope")
                 } else if store.currentPersonID != nil && store.conversations.hasLoaded {
                     MessageSearchView(select: { contact = $0 })
                 } else if let error = store.identityError ?? store.conversations.errorMessage {
                     VStack {
                         Text(error)
-                        Button("Riprova") { Task { await load() } }
+                        Button(L10n.text("action.retry")) { Task { await load() } }
                     }
                 } else {
                     ProgressView()
                 }
             }
-            .navigationTitle("Invia in privato")
+            .navigationTitle(L10n.text("share.private"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annulla") {
+                    Button(L10n.text("action.cancel")) {
                         if text.isEmpty { dismiss() } else { discard = true }
                     }
                     .disabled(sending)
-                    .confirmationDialog("Eliminare la bozza?", isPresented: $discard) {
-                        Button("Elimina bozza", role: .destructive) { dismiss() }
+                    .confirmationDialog(L10n.text("draft.discardPrompt"), isPresented: $discard) {
+                        Button(L10n.text("draft.discard"), role: .destructive) { dismiss() }
                     }
                 }
             }
@@ -78,19 +78,19 @@ struct PrivateShareSheet: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
                     recipient.label
-                    Button("Cambia") {
+                    Button(L10n.text("action.change")) {
                         contact = nil
                         problem = nil
                     }
                 }
                 PrivateSharePreview(share: share, interactive: false).id(share)
-                Text("La condivisione non modifica chi può vedere il contenuto.")
+                Text(L10n.text("share.hint"))
                     .font(.footnote).foregroundStyle(.secondary)
-                TextField("Aggiungi un messaggio (facoltativo)", text: $text, axis: .vertical)
+                TextField(L10n.text("share.message"), text: $text, axis: .vertical)
                     .lineLimit(3...8)
                     .textFieldStyle(.roundedBorder)
                 if text.unicodeScalars.count > 5000 {
-                    Text("Massimo 5.000 caratteri.").foregroundStyle(.red)
+                    Text(L10n.text("messages.max")).foregroundStyle(.red)
                 }
                 if let problem { Text(problem).font(.footnote) }
                 Button {
@@ -98,13 +98,13 @@ struct PrivateShareSheet: View {
                     else { Task { await send(recipient) } }
                 } label: {
                     if sending { ProgressView() }
-                    else { Label("Invia", systemImage: "paperplane.fill").frame(maxWidth: .infinity) }
+                    else { Label(L10n.text("action.send"), systemImage: "paperplane.fill").frame(maxWidth: .infinity) }
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(text.unicodeScalars.count > 5000)
-                .confirmationDialog("Il messaggio potrebbe essere già stato inviato.", isPresented: $confirmRetry) {
-                    Button("Invia di nuovo") { Task { await send(recipient) } }
+                .confirmationDialog(L10n.text("messages.uncertain"), isPresented: $confirmRetry) {
+                    Button(L10n.text("action.resend")) { Task { await send(recipient) } }
                 }
             }
             .disabled(sending || delivered)
@@ -127,18 +127,18 @@ struct PrivateShareSheet: View {
     private func send(_ recipient: MessageContact) async {
         guard !sending, !delivered, revision == store.sessionRevision, contact == recipient else { return }
         if case .post(let id) = share, store.management.deleted.contains(id.uuidString.lowercased()) {
-            problem = "Questo post è stato eliminato."
+            problem = L10n.text("post.removed")
             return
         }
         let known = store.knownConversation(with: recipient.id)
         let destination = known.map(MessageRecipient.conversation) ?? .person(recipient.id)
         if let known, store.conversations.items.contains(where: { $0.conversationId == known && !$0.canSend }) {
-            problem = "Non puoi inviare messaggi in questa conversazione."
+            problem = L10n.text("messages.disabled")
             return
         }
         let draft = store.messageDraft(for: destination)
         guard !draft.sending else {
-            problem = "Invio già in corso. Riprova tra poco."
+            problem = L10n.text("messages.busy")
             return
         }
         sending = true
@@ -229,21 +229,21 @@ struct PrivateSharePreview: View {
             case .post(let post):
                 identity(post.author.personName, post.author.handle, post.author.personAvatar)
                 let date = post.published.map { PostTimestamp.text(for: $0, now: Date()) }
-                let language = post.language.flatMap { Locale(identifier: "it").localizedString(forLanguageCode: $0) }
+                let language = post.language.flatMap { Locale.current.localizedString(forLanguageCode: $0) }
                 let details = [date, language].compactMap { $0 }.joined(separator: " · ")
                 if !details.isEmpty { Text(details).font(.caption).foregroundStyle(.secondary) }
                 PostPreviewBody(content: post.body)
             case .profile(let person, let bio):
                 let profile = person.personProfile
                 if let cover = safeImageURL(profile.personCoverImage) {
-                    PreviewPhoto(url: cover, ratio: 3.8, description: "Copertina del profilo")
+                    PreviewPhoto(url: cover, ratio: 3.8, description: L10n.text("profile.cover"))
                 }
                 identity(profile.personName, person.handle, profile.personAvatar, emojis: person.personAttributes.personCustomEmojis)
                 Group {
                     switch person.personType {
-                    case "application": Label("Applicazione", systemImage: "app.badge")
-                    case "group": Label("Comunità", systemImage: "person.3")
-                    case "feed": Label("Feed", systemImage: "dot.radiowaves.left.and.right")
+                    case "application": Label(L10n.text("account.application"), systemImage: "app.badge")
+                    case "group": Label(L10n.text("account.community"), systemImage: "person.3")
+                    case "feed": Label(L10n.text("account.feed"), systemImage: "dot.radiowaves.left.and.right")
                     default: EmptyView()
                     }
                 }
@@ -258,7 +258,7 @@ struct PrivateSharePreview: View {
                     if richPreview && preview == nil { ProgressView().controlSize(.small) }
                     else if interactive && destination != nil { Image(systemName: "chevron.right").font(.caption) }
                 }
-                if case .unavailable = preview { Text("Anteprima non disponibile").font(.caption) }
+                if case .unavailable = preview { Text(L10n.text("preview.unavailable")).font(.caption) }
             }
         }
         .multilineTextAlignment(.leading)
@@ -269,7 +269,7 @@ struct PrivateSharePreview: View {
         .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.5) }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityHint(interactive && destination != nil ? "Apri \(share.title)" : "")
+        .accessibilityHint(interactive && destination != nil ? L10n.text("action.openNamed", share.title) : "")
     }
 
     private func identity(_ name: String, _ handle: String, _ avatar: URL?, emojis: [String: URL]? = nil) -> some View {
@@ -366,7 +366,7 @@ private struct PostPreviewBody: View {
             }
             if let image, let url = safeImageURL(image.mediaPreviewUrl) {
                 let ratio = CGFloat(image.mediaWidth ?? 4) / CGFloat(max(1, image.mediaHeight ?? 3))
-                PreviewPhoto(url: url, ratio: min(2, max(1.2, ratio)), description: image.mediaAltText ?? "Immagine del post")
+                PreviewPhoto(url: url, ratio: min(2, max(1.2, ratio)), description: image.mediaAltText ?? L10n.text("post.image"))
                     .overlay(alignment: .bottomTrailing) {
                         if count > 1 {
                             Text("+\(count - 1)").font(.caption.bold()).foregroundStyle(.white)
@@ -374,7 +374,7 @@ private struct PostPreviewBody: View {
                         }
                     }
             } else if count > 0 {
-                Label(count == 1 ? "Un allegato" : "\(count) allegati", systemImage: "paperclip").font(.caption)
+                Label(L10n.count("attachments.count", count), systemImage: "paperclip").font(.caption)
             }
         }
     }

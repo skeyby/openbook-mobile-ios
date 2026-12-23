@@ -61,13 +61,13 @@ public final class CommentManagement {
         } catch {
             guard generation == session, expected == revision, !Task.isCancelled else { return }
             unknownCounts.insert(id)
-            countErrors[id] = "Contatore commenti non disponibile. Puoi rileggerlo senza ripetere l’operazione."
+            countErrors[id] = L10n.text("comments.noCount")
         }
     }
 
     public func create(postID: String, draft: NewComment, credentials: () async throws -> Credentials) async throws -> CommentCreation {
         let key = "create:\(postID.lowercased())"
-        guard !pending.contains(key) else { throw OpenBookError.message("Pubblicazione già in corso.") }
+        guard !pending.contains(key) else { throw OpenBookError.message(L10n.text("composer.busy")) }
         let session = generation
         pending.insert(key); revision += 1
         defer { if session == generation { pending.remove(key) } }
@@ -84,7 +84,7 @@ public final class CommentManagement {
     public func edit(_ comment: Comment, content: String, currentPersonID: String?, credentials: () async throws -> Credentials) async throws -> Comment {
         let id = comment.id.lowercased()
         guard comment.isOwned(by: currentPersonID), !deleted.contains(id), !pending.contains(id) else {
-            throw OpenBookError.message("Non puoi modificare questo commento.")
+            throw OpenBookError.message(L10n.text("comment.cannotEdit"))
         }
         let patch = try PatchComment(content: content)
         let session = generation
@@ -102,7 +102,7 @@ public final class CommentManagement {
     public func delete(_ comment: Comment, currentPersonID: String?, credentials: () async throws -> Credentials) async throws {
         let id = comment.id.lowercased()
         guard comment.isOwned(by: currentPersonID), !deleted.contains(id), !pending.contains(id) else {
-            throw OpenBookError.message("Non puoi eliminare questo commento.")
+            throw OpenBookError.message(L10n.text("comment.cannotDelete"))
         }
         let session = generation
         pending.insert(id); revision += 1

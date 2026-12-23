@@ -74,7 +74,7 @@ final class AppStore: ObservableObject {
             if let stored = UserDefaults.standard.string(forKey: key) { clientID = stored }
             else {
                 clientID = try await api.register(instance: instance).client_id
-                guard !clientID.isEmpty else { throw OpenBookError.message("Registrazione client non valida.") }
+                guard !clientID.isEmpty else { throw OpenBookError.message(L10n.text("auth.invalidClient")) }
                 UserDefaults.standard.set(clientID, forKey: key)
             }
             let verifier = try OAuth.randomValue()
@@ -155,7 +155,7 @@ final class AppStore: ObservableObject {
         do { return try await fetchInstanceMetadata().instanceUploadLimits }
         catch is CancellationError { throw CancellationError() }
         catch {
-            throw OpenBookError.message("Impossibile aggiornare i limiti degli allegati. Nessun file è stato inviato. \(error.localizedDescription)")
+            throw OpenBookError.message(L10n.text("attachments.refreshFailed", error.localizedDescription))
         }
     }
 
@@ -204,7 +204,7 @@ final class AppStore: ObservableObject {
     }
 
     func authorizedCredentials() async throws -> Credentials {
-        guard let current = credentials else { throw OpenBookError.message("Collega prima un’istanza.") }
+        guard let current = credentials else { throw OpenBookError.message(L10n.text("auth.connectFirst")) }
         return try await renewal.authorized(current: current, refresh: { current in
             guard let refreshToken = current.refreshToken else { throw OAuthTokenError.reauthenticationRequired }
             let token = try await self.api.token(instance: current.instance, fields: [

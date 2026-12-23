@@ -15,13 +15,13 @@ final class BrowserAuthentication: NSObject, ASWebAuthenticationPresentationCont
             // The system can deliver this callback outside the main actor.
             let session = ASWebAuthenticationSession(url: url, callbackURLScheme: OAuth.callbackScheme) { @Sendable callback, error in
                 if let callback { continuation.resume(returning: callback) }
-                else { continuation.resume(throwing: error ?? OpenBookError.message("Accesso interrotto.")) }
+                else { continuation.resume(throwing: error ?? OpenBookError.message(L10n.text("auth.interrupted"))) }
             }
             session.presentationContextProvider = self
             self.session = session
             if !session.start() {
                 self.session = nil
-                continuation.resume(throwing: OpenBookError.message("Impossibile aprire la finestra di accesso."))
+                continuation.resume(throwing: OpenBookError.message(L10n.text("auth.windowFailed")))
             }
         }
     }

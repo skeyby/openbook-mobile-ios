@@ -274,7 +274,7 @@ private final class CreationProtocol: URLProtocol, @unchecked Sendable {
         #expect(rejected.fields == ["postContent", "postVisibility", "postAttributes"])
         #expect(rejected.requests == 1)
         #expect(!composer.uncertain && composer.location == location)
-        #expect(composer.errorMessage?.contains("Disattiva «Aggiungi località al post»") == true)
+        #expect(composer.errorMessage?.contains(L10n.text("location.rejected")) == true)
         composer.setLocation(nil)
         #expect(await composer.submit { credentials } != nil)
         let retried = CreationBackend.shared.state(key)
@@ -292,7 +292,7 @@ private final class CreationProtocol: URLProtocol, @unchecked Sendable {
         composer.setLocation(location)
         #expect(await composer.submit { credentials } == nil)
         #expect(composer.errorMessage?.contains("Il testo supera il limite dell’istanza.") == true)
-        #expect(composer.errorMessage?.contains("Disattiva «Aggiungi località al post»") == false)
+        #expect(composer.errorMessage?.contains(L10n.text("location.rejected")) == false)
         #expect(composer.hasDraft && !composer.uncertain)
         #expect(CreationBackend.shared.state(key).requests == 1)
     }

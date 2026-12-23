@@ -34,7 +34,7 @@ struct HashtagDetailView: View {
             .listRowSeparator(.hidden)
         }
         .id(feedRevision)
-        .navigationTitle("Hashtag")
+        .navigationTitle(L10n.text("tags.title"))
         .toolbar {
             if !store.conversations.messagingUnavailable {
                 ToolbarItem { PrivateShareMenu(share: .hashtag(tag)) }
@@ -54,12 +54,12 @@ struct HashtagsView: View {
     private enum Source: String, CaseIterable, Identifiable {
         case followed, trending
         var id: Self { self }
-        var title: String { self == .followed ? "Seguiti" : "Tendenze" }
+        var title: String { self == .followed ? L10n.text("profile.following") : L10n.text("tags.trending") }
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Elenco hashtag", selection: $source) {
+            Picker(L10n.text("tags.list"), selection: $source) {
                 ForEach(Source.allCases) { source in Text(source.title).tag(source) }
             }
             .labelsHidden()
@@ -75,7 +75,7 @@ struct HashtagsView: View {
         }
         .frame(maxWidth: FeedLayout.columnWidth)
         .frame(maxWidth: .infinity)
-        .navigationTitle("Hashtag")
+        .navigationTitle(L10n.text("tags.title"))
         .modifier(BackNavigation())
     }
 }
@@ -129,13 +129,13 @@ private struct HashtagCatalogueList: View {
                 .listRowSeparator(.hidden)
             }
             if pages.hasLoaded, items.isEmpty, pages.next == nil, pages.errorMessage == nil {
-                ContentUnavailableView(followed ? "Nessun hashtag seguito" : "Nessun hashtag in tendenza",
+                ContentUnavailableView(followed ? L10n.text("tags.noFollowing") : L10n.text("tags.noTrending"),
                                        systemImage: "number")
             }
             if unavailable {
-                Text("Questo elenco di hashtag non è disponibile su questa istanza.")
+                Text(L10n.text("tags.unavailable"))
                     .foregroundStyle(.secondary)
-                Button("Riprova") { Task { await load(true) } }
+                Button(L10n.text("action.retry")) { Task { await load(true) } }
             } else {
                 CollectionPagingControls(pages: pages, load: load)
             }
@@ -177,7 +177,7 @@ struct HashtagRowLabel: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(tag.title).font(.body.weight(.medium))
             if let usageCount {
-                Text(usageCount == 1 ? "1 utilizzo" : "\(usageCount.formatted()) utilizzi")
+                Text(L10n.count("tags.uses", usageCount))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -203,7 +203,7 @@ private struct HashtagFollowButton: View {
                     }
                 }
             } label: {
-                Label(status == .accepted ? "Segui già" : "Segui",
+                Label(status == .accepted ? L10n.text("follow.already") : L10n.text("follow.action"),
                       systemImage: status == .accepted ? "checkmark" : "plus")
                     .font(.subheadline)
             }
@@ -212,12 +212,12 @@ private struct HashtagFollowButton: View {
             .controlSize(.large)
             #endif
             .disabled(follows.pending.contains(tag))
-            .accessibilityLabel(status == .accepted ? "Smetti di seguire \(tag.title)" : "Segui \(tag.title)")
+            .accessibilityLabel(status == .accepted ? L10n.text("tags.unfollow", tag.title) : L10n.text("tags.follow", tag.title))
         } else if follows.pending.contains(tag) {
             ProgressView().controlSize(.small)
-                .accessibilityLabel("Verifica seguito")
+                .accessibilityLabel(L10n.text("follow.check"))
         } else if !follows.unavailable.contains(tag) {
-            Button("Verifica", systemImage: "arrow.clockwise") {
+            Button(L10n.text("action.check"), systemImage: "arrow.clockwise") {
                 let session = store.sessionRevision
                 Task {
                     guard session == store.sessionRevision else { return }
@@ -229,7 +229,7 @@ private struct HashtagFollowButton: View {
             }
             .buttonStyle(.bordered)
             .font(.subheadline)
-            .accessibilityLabel("Verifica seguito di \(tag.title)")
+            .accessibilityLabel(L10n.text("tags.check", tag.title))
         }
     }
 }

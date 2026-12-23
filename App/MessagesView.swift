@@ -15,8 +15,8 @@ struct ConversationsView: View {
     var body: some View {
         List {
             if pages.messagingUnavailable {
-                ContentUnavailableView("Messaggi non disponibili", systemImage: "envelope",
-                                       description: Text("Questa istanza non supporta ancora i messaggi privati."))
+                ContentUnavailableView(L10n.text("messages.unavailable"), systemImage: "envelope",
+                                       description: Text(L10n.text("messages.unsupported")))
             } else if let account = store.currentPersonID {
                 ForEach(pages.items) { conversation in
                     if let person = conversation.recipient(for: account) {
@@ -29,11 +29,11 @@ struct ConversationsView: View {
                         .listRowInsets(EdgeInsets(top: 3, leading: 12, bottom: 3, trailing: 12))
                         .listRowSeparator(.hidden)
                     } else {
-                        Text("Conversazione non disponibile").foregroundStyle(.secondary)
+                        Text(L10n.text("conversation.unavailable")).foregroundStyle(.secondary)
                     }
                 }
                 if pages.hasLoaded && pages.items.isEmpty && pages.errorMessage == nil {
-                    ContentUnavailableView("Nessuna conversazione", systemImage: "envelope.open")
+                    ContentUnavailableView(L10n.text("conversations.empty"), systemImage: "envelope.open")
                 }
                 if pages.next != nil && pages.errorMessage == nil && !pages.isLoading {
                     ProgressView().onAppear { Task { await load(false) } }
@@ -42,7 +42,7 @@ struct ConversationsView: View {
                 }
             } else if let error = store.identityError {
                 Text(error)
-                Button("Riprova") { Task { await load(true) } }
+                Button(L10n.text("action.retry")) { Task { await load(true) } }
             } else {
                 ProgressView()
             }
@@ -50,11 +50,11 @@ struct ConversationsView: View {
         .listStyle(.plain)
         .frame(maxWidth: FeedLayout.columnWidth)
         .frame(maxWidth: .infinity)
-        .navigationTitle("Messaggi")
+        .navigationTitle(L10n.text("messages.title"))
         .modifier(BackNavigation())
         .toolbar {
             if pages.hasLoaded && !pages.messagingUnavailable {
-                Button("Nuovo messaggio", systemImage: "square.and.pencil") {
+                Button(L10n.text("messages.new"), systemImage: "square.and.pencil") {
                     navigation.path.append(.messageSearch)
                 }
             }
@@ -91,9 +91,9 @@ private struct ConversationRow: View {
     let account: String
 
     private var preview: String {
-        guard let last = conversation.conversationLastMessage else { return "Nessun messaggio disponibile" }
-        let prefix = last.messageAuthor.id.lowercased() == account.lowercased() ? "Tu: " : ""
-        return prefix + (last.messageContent.isEmpty ? last.attachmentLabel ?? "" : last.messageContent)
+        guard let last = conversation.conversationLastMessage else { return L10n.text("messages.empty") }
+        let content = last.messageContent.isEmpty ? last.attachmentLabel ?? "" : last.messageContent
+        return last.messageAuthor.id.lowercased() == account.lowercased() ? L10n.text("messages.you", content) : content
     }
 
     var body: some View {
@@ -117,7 +117,7 @@ private struct ConversationRow: View {
         .background(.tint.opacity(conversation.conversationUnread ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 14))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityValue(conversation.conversationUnread ? "Non letta" : "Letta")
+        .accessibilityValue(conversation.conversationUnread ? L10n.text("status.unread") : L10n.text("status.read"))
     }
 }
 
@@ -199,17 +199,17 @@ struct ConversationView: View {
             }
             if let problem = loadError ?? history.error {
                 Text(problem).font(.footnote).foregroundStyle(.secondary).padding(.horizontal)
-                Button(history.needsRestart ? "Ricarica dall’inizio" : "Riprova") {
+                Button(history.needsRestart ? L10n.text("action.restart") : L10n.text("action.retry")) {
                     Task { await refresh(restart: true) }
                 }.disabled(refreshing || history.loading)
             }
             if readError {
-                Button("Riprova a segnare come letto") { Task { await acknowledge() } }.font(.footnote)
+                Button(L10n.text("messages.retryRead")) { Task { await acknowledge() } }.font(.footnote)
             }
             if seeking {
-                ProgressView("Cerco il messaggio…").font(.caption)
+                ProgressView(L10n.text("messages.finding")).font(.caption)
             } else if focusAttempted && focusedMessage == nil && history.error == nil {
-                Text("Messaggio non trovato nello storico caricato.").font(.footnote).foregroundStyle(.secondary)
+                Text(L10n.text("messages.notFound")).font(.footnote).foregroundStyle(.secondary)
             }
             transcript
             if let sendError = draft.error {
@@ -217,18 +217,18 @@ struct ConversationView: View {
             }
             if let conversation {
                 if conversation.recipient(for: account)?.isDeleted == true {
-                    Label("Utente cancellato. Conversazione in sola lettura.", systemImage: "lock")
+                    Label(L10n.text("conversation.deleted"), systemImage: "lock")
                         .font(.footnote).foregroundStyle(.secondary).padding()
                 } else if conversation.canSend {
                     MessageComposerBar(draft: draft, send: send)
                 } else {
-                    Text("Invio non disponibile in questa conversazione.").font(.footnote).padding()
+                    Text(L10n.text("conversation.disabled")).font(.footnote).padding()
                 }
             }
         }
         .frame(maxWidth: FeedLayout.columnWidth)
         .frame(maxWidth: .infinity)
-        .navigationTitle("Conversazione")
+        .navigationTitle(L10n.text("conversation.title"))
         .modifier(BackNavigation())
         .toolbar {
             PostRefreshButton(isDisabled: refreshing || history.loading || draft.sending) { await refresh(restart: true) }
@@ -261,7 +261,7 @@ struct ConversationView: View {
                 ScrollView {
                     LazyVStack(spacing: 8) {
                         if history.older != nil && !seeking {
-                            Button("Messaggi precedenti") {
+                            Button(L10n.text("messages.earlier")) {
                                 Task { await loadOlder(proxy) }
                             }
                             .disabled(history.loading || refreshing)
@@ -273,7 +273,7 @@ struct ConversationView: View {
                         if history.messages.isEmpty && (refreshing || history.loading) {
                             ProgressView()
                         } else if history.messages.isEmpty && conversation != nil && history.error == nil {
-                            Text("Nessun messaggio disponibile").foregroundStyle(.secondary)
+                            Text(L10n.text("messages.empty")).foregroundStyle(.secondary)
                         }
                         ForEach(history.messages) { message in
                             if let day = history.daySeparator(for: message) {
@@ -373,7 +373,7 @@ struct ConversationView: View {
         do {
             if store.currentPersonID == nil {
                 await store.loadCurrentPerson()
-                guard store.currentPersonID != nil else { throw OpenBookError.message("Identità non disponibile.") }
+                guard store.currentPersonID != nil else { throw OpenBookError.message(L10n.text("identity.unavailable")) }
             }
             if conversation == nil || restart || ContinuousClock.now >= nextDetailRefresh {
                 let revision = detailRevision
@@ -381,7 +381,7 @@ struct ConversationView: View {
                 try Task.checkCancellation()
                 guard session == store.sessionRevision, let recipient = detail.recipient(for: account),
                       let personID = UUID(uuidString: recipient.id) else {
-                    throw OpenBookError.message("Conversazione non disponibile.")
+                    throw OpenBookError.message(L10n.text("conversation.missing"))
                 }
                 store.rememberConversation(id, with: personID)
                 if revision == detailRevision || recipient.isDeleted {
@@ -509,7 +509,7 @@ struct ConversationView: View {
             if case OpenBookError.http(404, _) = error {
                 conversation = nil
                 history.clear()
-                loadError = "Conversazione non disponibile."
+                loadError = L10n.text("conversation.missing")
             }
             draft.uncertain = (error as? MessageSendError) == .uncertain
             draft.error = error.localizedDescription
@@ -531,7 +531,7 @@ private struct MessageBubble: View, Equatable {
                 if let share {
                     PrivateSharePreview(share: share, interactive: true).id(share)
                 } else if content.isEmpty {
-                    Text("Contenuto non disponibile").font(.subheadline)
+                    Text(L10n.text("content.unavailable")).font(.subheadline)
                 }
                 if let date = PostTimestamp.date(from: publishedAt) {
                     Text(date, style: .time).font(.caption2).opacity(0.85)
@@ -553,10 +553,10 @@ private struct MessageComposerBar: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
             if draft.text.unicodeScalars.count > 5000 {
-                Text("Massimo 5.000 caratteri").font(.caption).foregroundStyle(.red)
+                Text(L10n.text("messages.limit")).font(.caption).foregroundStyle(.red)
             }
             HStack(alignment: .bottom, spacing: 10) {
-                TextField("Scrivi un messaggio…", text: $draft.text, axis: .vertical)
+                TextField(L10n.text("messages.placeholder"), text: $draft.text, axis: .vertical)
                     .lineLimit(1...6)
                     .textFieldStyle(.plain)
                     .padding(10)
@@ -571,14 +571,14 @@ private struct MessageComposerBar: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.tint)
                 .keyboardShortcut(.return, modifiers: .command)
-                .accessibilityLabel("Invia messaggio")
+                .accessibilityLabel(L10n.text("messages.send"))
                 .disabled(draft.sending || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.text.unicodeScalars.count > 5000)
             }
         }
         .padding(12)
-        .confirmationDialog("Il messaggio potrebbe essere già stato inviato. Inviarlo di nuovo?", isPresented: $confirmRetry, titleVisibility: .visible) {
-            Button("Invia di nuovo") { Task { await send() } }
-            Button("Annulla", role: .cancel) {}
+        .confirmationDialog(L10n.text("messages.resend"), isPresented: $confirmRetry, titleVisibility: .visible) {
+            Button(L10n.text("action.resend")) { Task { await send() } }
+            Button(L10n.text("action.cancel"), role: .cancel) {}
         }
     }
 }
@@ -644,20 +644,20 @@ struct MessageSearchView: View {
             case .idle:
                 if search.request != nil { ProgressView() }
                 else if select != nil, let account = store.currentPersonID, !recent.isEmpty {
-                    Section("Conversazioni recenti") {
+                    Section(L10n.text("conversations.recent")) {
                         ForEach(recent) { chat in
                             if let person = chat.recipient(for: account), let id = UUID(uuidString: person.id) {
                                 row(MessageContact(id: id, name: person.personName, handle: person.handle, avatar: person.personAvatar), canSend: chat.canSend)
                             }
                         }
                     }
-                } else { Text("Cerca una persona per nome o indirizzo.").foregroundStyle(.secondary) }
+                } else { Text(L10n.text("people.searchHint")).foregroundStyle(.secondary) }
             case .loading: ProgressView()
             case .failure(let message):
                 Text(message)
-                Button("Riprova") { search.submit() }
+                Button(L10n.text("action.retry")) { search.submit() }
             case .unavailable:
-                Text("Ricerca non disponibile su questa istanza.")
+                Text(L10n.text("search.unavailable"))
             case .results(let result):
                 let contacts = contacts(result.profiles ?? [])
                 if contacts.isEmpty {
@@ -674,8 +674,8 @@ struct MessageSearchView: View {
         .listStyle(.plain)
         .frame(maxWidth: FeedLayout.columnWidth)
         .frame(maxWidth: .infinity)
-        .navigationTitle(select == nil ? "Nuovo messaggio" : "Invia in privato")
-        .searchable(text: Binding(get: { search.query }, set: search.updateQuery), prompt: "Nome o @utente@istanza")
+        .navigationTitle(select == nil ? L10n.text("messages.new") : L10n.text("share.private"))
+        .searchable(text: Binding(get: { search.query }, set: search.updateQuery), prompt: L10n.text("people.placeholder"))
         .onSubmit(of: .search) { search.submit() }
         .task(id: search.request) {
             guard let request = search.request else { return }
@@ -707,13 +707,13 @@ struct NewMessageView: View {
             Spacer()
             if !ready {
                 if store.conversations.messagingUnavailable {
-                    ContentUnavailableView("Messaggi non disponibili", systemImage: "envelope")
+                    ContentUnavailableView(L10n.text("messages.unavailable"), systemImage: "envelope")
                 } else if let problem = store.conversations.errorMessage {
                     Text(problem).foregroundStyle(.secondary)
-                    Button("Riprova") { Task { await prepare() } }
+                    Button(L10n.text("action.retry")) { Task { await prepare() } }
                 } else { ProgressView() }
             } else if delivered {
-                Label("Messaggio inviato", systemImage: "checkmark.circle")
+                Label(L10n.text("messages.sent"), systemImage: "checkmark.circle")
             }
             Spacer()
             if let error = draft.error {
@@ -725,7 +725,7 @@ struct NewMessageView: View {
         }
         .frame(maxWidth: FeedLayout.columnWidth)
         .frame(maxWidth: .infinity)
-        .navigationTitle("Nuovo messaggio")
+        .navigationTitle(L10n.text("messages.new"))
         .modifier(BackNavigation())
         .task { await prepare() }
         .onChange(of: store.conversations.hasLoaded) {

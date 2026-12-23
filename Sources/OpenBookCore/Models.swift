@@ -91,7 +91,7 @@ public struct PersonReference: Decodable, Identifiable, Sendable {
         if personStatus == "deleted" {
             personUsername = ""
             personDomain = ""
-            personName = "Utente cancellato"
+            personName = L10n.text("account.deleted")
             personAvatar = nil
         } else {
             personUsername = try fields.decode(String.self, forKey: .personUsername)
@@ -126,7 +126,7 @@ public struct Credentials: Codable, Sendable {
 
     public init(instance: Instance, clientID: String, token: TokenResponse, previousRefreshToken: String? = nil) throws {
         guard token.token_type.lowercased() == "bearer", !token.access_token.isEmpty, token.expires_in > 0 else {
-            throw OpenBookError.message("Risposta OAuth non valida.")
+            throw OpenBookError.message(L10n.text("auth.invalidOAuth"))
         }
         self.instance = instance
         self.clientID = clientID
@@ -138,7 +138,7 @@ public struct Credentials: Codable, Sendable {
 
 public enum Relationship: String, CaseIterable, Hashable, Sendable {
     case followers, following
-    public var title: String { self == .followers ? "Follower" : "Seguiti" }
+    public var title: String { self == .followers ? L10n.text("profile.followers") : L10n.text("profile.following") }
 }
 
 public struct PeoplePage: Sendable {

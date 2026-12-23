@@ -9,7 +9,7 @@ public enum OAuth {
     public static func randomValue() throws -> String {
         var bytes = [UInt8](repeating: 0, count: 32)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
-            throw OpenBookError.message("Impossibile generare i dati di sicurezza per l’accesso.")
+            throw OpenBookError.message(L10n.text("auth.securityFailed"))
         }
         return base64URL(Data(bytes))
     }
@@ -38,14 +38,14 @@ public enum OAuth {
               let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems,
               items.filter({ $0.name == "state" }).count == 1,
               items.first(where: { $0.name == "state" })?.value == expectedState else {
-            throw OpenBookError.message("Risposta di accesso non valida. Riprova a collegare l’istanza.")
+            throw OpenBookError.message(L10n.text("auth.invalidResponse"))
         }
         if items.contains(where: { $0.name == "error" }) {
-            throw OpenBookError.message("Accesso non autorizzato.")
+            throw OpenBookError.message(L10n.text("auth.unauthorized"))
         }
         guard items.filter({ $0.name == "code" }).count == 1,
               let code = items.first(where: { $0.name == "code" })?.value, !code.isEmpty else {
-            throw OpenBookError.message("Il server non ha restituito il codice di accesso.")
+            throw OpenBookError.message(L10n.text("auth.noCode"))
         }
         return code
     }

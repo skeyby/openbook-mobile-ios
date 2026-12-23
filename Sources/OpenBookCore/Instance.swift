@@ -8,7 +8,7 @@ public struct Instance: Codable, Hashable, Sendable {
         let lower = address.lowercased()
         let prefix = ["https://", "http://"].first { lower.hasPrefix($0) }
         if prefix == nil && (lower.hasPrefix("https:") || lower.hasPrefix("http:")) {
-            throw OpenBookError.message("Usa https:// oppure inserisci solo il nome dell’istanza.")
+            throw OpenBookError.message(L10n.text("instance.scheme"))
         }
         let absoluteAddress = prefix == nil ? "https://\(address)" : address
         guard var parts = URLComponents(string: absoluteAddress),
@@ -17,12 +17,12 @@ public struct Instance: Codable, Hashable, Sendable {
               parts.user == nil, parts.password == nil,
               parts.query == nil, parts.fragment == nil,
               parts.path.isEmpty || parts.path == "/" else {
-            throw OpenBookError.message("Inserisci l’indirizzo dell’istanza, per esempio social.example.org, senza percorsi.")
+            throw OpenBookError.message(L10n.text("instance.address"))
         }
         let scheme = parts.scheme?.lowercased()
         let loopback = ["localhost", "127.0.0.1", "[::1]", "::1"].contains(host.lowercased())
         guard scheme == "https" || (scheme == "http" && loopback) else {
-            throw OpenBookError.message("Usa HTTPS. HTTP è consentito solo su localhost per lo sviluppo.")
+            throw OpenBookError.message(L10n.text("instance.https"))
         }
         // Foundation can report nil for both a missing port and an empty or overflowing one.
         // Inspect the original authority, leaving bracketed IPv6 literals intact.
@@ -31,13 +31,13 @@ public struct Instance: Codable, Hashable, Sendable {
             let digits = authority[authority.index(after: separator)...]
             guard digits.allSatisfy({ $0.isASCII && $0.isNumber }),
                   let port = UInt16(digits), port > 0, parts.port == Int(port) else {
-                throw OpenBookError.message("Inserisci una porta compresa tra 1 e 65535.")
+                throw OpenBookError.message(L10n.text("instance.port"))
             }
         }
         parts.scheme = scheme
         parts.host = host.lowercased()
         parts.path = ""
-        guard let url = parts.url else { throw OpenBookError.message("Indirizzo non valido.") }
+        guard let url = parts.url else { throw OpenBookError.message(L10n.text("instance.invalid")) }
         origin = url
     }
 

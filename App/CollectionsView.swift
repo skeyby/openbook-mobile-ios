@@ -22,14 +22,14 @@ struct CollectionPagingControls<Item: Identifiable & Sendable>: View where Item.
             ProgressView()
         } else if let message = pages.errorMessage {
             Text(message).font(.footnote).foregroundStyle(.secondary)
-            Button(pages.status == 422 ? "Ricarica dall’inizio" : "Riprova") {
+            Button(pages.status == 422 ? L10n.text("action.restart") : L10n.text("action.retry")) {
                 Task { await load(pages.retryFromStart) }
             }
             if pages.hasLoaded && !pages.retryFromStart {
-                Button("Ricarica dall’inizio") { Task { await load(true) } }
+                Button(L10n.text("action.restart")) { Task { await load(true) } }
             }
         } else if pages.next != nil {
-            Button("Carica altri risultati") { Task { await load(false) } }
+            Button(L10n.text("action.loadMore")) { Task { await load(false) } }
         }
     }
 }
@@ -43,17 +43,17 @@ struct MyCollectionsView: View {
         List {
             ForEach(pages.items) { CollectionLink(collection: $0) }
             if pages.hasLoaded && pages.items.isEmpty && pages.errorMessage == nil {
-                ContentUnavailableView("Nessuna collezione", systemImage: "bookmark")
+                ContentUnavailableView(L10n.text("collections.empty"), systemImage: "bookmark")
             }
             CollectionPagingControls(pages: pages, load: load)
         }
         .listStyle(.plain)
         .frame(maxWidth: FeedLayout.columnWidth)
         .frame(maxWidth: .infinity)
-        .navigationTitle("Collezioni")
+        .navigationTitle(L10n.text("collections.title"))
         .modifier(BackNavigation())
         .toolbar {
-            Button("Nuova collezione", systemImage: "plus") { isCreating = true }
+            Button(L10n.text("collections.new"), systemImage: "plus") { isCreating = true }
                 .disabled(!pages.hasLoaded)
         }
         .sheet(isPresented: $isCreating) {
@@ -98,7 +98,7 @@ struct CollectionPicker: View {
                     Text(writeMessage).font(.footnote).foregroundStyle(.secondary)
                 }
                 if requiresReload {
-                    Button("Rileggi le collezioni") { Task { await reconcile() } }
+                    Button(L10n.text("collections.reload")) { Task { await reconcile() } }
                         .disabled(isReconciling || pages.isLoading)
                 }
                 ForEach(pages.items) { collection in
@@ -115,23 +115,23 @@ struct CollectionPicker: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(isChanging || requiresReload || pages.isLoading || collection.collectionContainsItem == nil)
-                    .accessibilityValue(collection.collectionContainsItem.map { $0 ? "Incluso" : "Da aggiungere" } ?? "Stato sconosciuto")
+                    .accessibilityValue(collection.collectionContainsItem.map { $0 ? L10n.text("collections.included") : L10n.text("collections.pending") } ?? L10n.text("status.unknown"))
                 }
                 if !requiresReload { CollectionPagingControls(pages: pages, load: load).disabled(isChanging) }
                 else if pages.isLoading || isReconciling { ProgressView() }
                 else if let message = pages.errorMessage { Text(message).font(.footnote).foregroundStyle(.secondary) }
                 if pages.hasLoaded {
-                    Button("Nuova collezione", systemImage: "plus") { isCreating = true }
+                    Button(L10n.text("collections.new"), systemImage: "plus") { isCreating = true }
                         .disabled(isChanging || requiresReload)
                 }
             }
-            .navigationTitle("Salva in collezione")
+            .navigationTitle(L10n.text("collections.save"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fine") { dismiss() }.disabled(isChanging)
+                    Button(L10n.text("action.done")) { dismiss() }.disabled(isChanging)
                 }
             }
             .sheet(isPresented: $isCreating) {
@@ -171,7 +171,7 @@ struct CollectionPicker: View {
         guard await loadPage(true) else { return }
         if let id = item.postID {
             let refreshed = await store.collectionMembership.refreshBookmark(postID: id) { try await store.authorizedCredentials() }
-            writeMessage = refreshed ? nil : "Collezioni aggiornate. Il segnalibro si aggiornerà alla prossima rilettura del post."
+            writeMessage = refreshed ? nil : L10n.text("collections.updated")
         } else {
             writeMessage = nil
         }
@@ -185,7 +185,7 @@ struct CollectionPicker: View {
                 try await store.authorizedCredentials()
             }
             pages.confirmMembership(id: collection.id, saved: saved)
-            if !reconciled { writeMessage = "Collezione aggiornata. Il segnalibro si aggiornerà alla prossima rilettura del post." }
+            if !reconciled { writeMessage = L10n.text("collections.updatedSingle") }
         } catch is CancellationError { }
         catch {
             requiresReload = true
@@ -206,7 +206,7 @@ struct CollectionDetailView: View {
     var body: some View {
         Group {
             if let collection {
-                PostListView(source: .collection(collectionID), api: store.api, title: "Post",
+                PostListView(source: .collection(collectionID), api: store.api, title: L10n.text("posts.title"),
                              isRefreshingHeader: isLoading, columnWidth: FeedLayout.columnWidth,
                              refreshHeader: refresh) {
                     Section {
@@ -219,29 +219,29 @@ struct CollectionDetailView: View {
                         }
                     }
                     if !people.items.isEmpty || people.isLoading || people.errorMessage != nil {
-                        Section("Profili") {
+                        Section(L10n.text("profiles.title")) {
                             ForEach(people.items) { member in CollectionMemberRow(member: member) }
                             CollectionPagingControls(pages: people, load: loadPeople)
                         }
                     }
                 }
             } else if isLoading {
-                ProgressView("Caricamento collezione…")
+                ProgressView(L10n.text("collection.loading"))
             } else {
                 ContentUnavailableView {
-                    Label("Collezione non disponibile", systemImage: "bookmark")
+                    Label(L10n.text("collection.unavailable"), systemImage: "bookmark")
                 } description: {
-                    Text(errorMessage ?? "Impossibile caricare la collezione.")
+                    Text(errorMessage ?? L10n.text("collection.loadFailed"))
                 } actions: {
-                    Button("Riprova") { Task { _ = await refresh() } }
+                    Button(L10n.text("action.retry")) { Task { _ = await refresh() } }
                 }
             }
         }
-        .navigationTitle(collection?.collectionName ?? "Collezione")
+        .navigationTitle(collection?.collectionName ?? L10n.text("collection.title"))
         .modifier(BackNavigation())
         .toolbar {
             if collection?.isOwned(by: store.currentPersonID) == true {
-                Button("Modifica collezione", systemImage: "pencil") { isEditing = true }
+                Button(L10n.text("collection.edit"), systemImage: "pencil") { isEditing = true }
             }
         }
         .sheet(isPresented: $isEditing) {
@@ -310,14 +310,14 @@ private struct CollectionMemberRow: View {
                     ProgressView().controlSize(.small)
                 } else if let error = store.follows.errors[id] {
                     Text(error).font(.footnote).foregroundStyle(.secondary)
-                    Button("Aggiorna stato") {
+                    Button(L10n.text("action.refreshStatus")) {
                         Task { await store.follows.load(personID: id) { try await store.authorizedCredentials() } }
                     }
                     .buttonStyle(.borderless)
                 } else {
                     switch (store.follows.states[id] ?? member.follow).status {
                     case .some(.none):
-                        Button("Segui", systemImage: "person.badge.plus") {
+                        Button(L10n.text("follow.action"), systemImage: "person.badge.plus") {
                             Task {
                                 store.follows.seed(member.follow, for: id)
                                 await store.follows.toggle(personID: id, currentPersonID: selfID) { try await store.authorizedCredentials() }
@@ -325,9 +325,9 @@ private struct CollectionMemberRow: View {
                         }
                         .buttonStyle(.borderless)
                     case .some(.pending):
-                        Label("Richiesta inviata", systemImage: "clock").foregroundStyle(.secondary)
+                        Label(L10n.text("follow.requestSent"), systemImage: "clock").foregroundStyle(.secondary)
                     case .some(.accepted):
-                        Label("Segui già", systemImage: "person.crop.circle.badge.checkmark").foregroundStyle(.secondary)
+                        Label(L10n.text("follow.already"), systemImage: "person.crop.circle.badge.checkmark").foregroundStyle(.secondary)
                     case nil:
                         EmptyView()
                     }
@@ -378,35 +378,35 @@ private struct CollectionEditor: View {
         NavigationStack {
             Form {
                 if let collection {
-                    LabeledContent("Nome", value: collection.collectionName)
-                    TextField("Descrizione", text: $description, axis: .vertical).lineLimit(3...8)
+                    LabeledContent(L10n.text("field.name"), value: collection.collectionName)
+                    TextField(L10n.text("field.description"), text: $description, axis: .vertical).lineLimit(3...8)
                 } else {
-                    TextField("Nome", text: $name)
+                    TextField(L10n.text("field.name"), text: $name)
                 }
                 if knownVisibility {
-                    Picker("Visibilità", selection: $visibility) {
+                    Picker(L10n.text("field.visibility"), selection: $visibility) {
                         ForEach(CollectionVisibility.allCases) { Text($0.title).tag($0) }
                     }
                     if visibility == .public {
-                        Text("Una collezione pubblica è visibile ad altri profili e può essere condivisa con altre istanze.")
+                        Text(L10n.text("collection.publicHint"))
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(.secondary) }
             }
             .disabled(isSaving)
-            .navigationTitle(collection == nil ? "Nuova collezione" : "Modifica collezione")
+            .navigationTitle(collection == nil ? L10n.text("collections.new") : L10n.text("collection.edit"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annulla") { if hasChanges { confirmDiscard = true } else { dismiss() } }.disabled(isSaving)
+                    Button(L10n.text("action.cancel")) { if hasChanges { confirmDiscard = true } else { dismiss() } }.disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(collection == nil ? "Crea" : "Salva") { Task { await save() } }
+                    Button(collection == nil ? L10n.text("action.create") : L10n.text("action.save")) { Task { await save() } }
                         .disabled(!valid || !hasChanges || isSaving || needsReview)
                 }
             }
-            .confirmationDialog("Scartare le modifiche?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Scarta modifiche", role: .destructive) { dismiss() }
+            .confirmationDialog(L10n.text("dialog.discardChanges"), isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button(L10n.text("action.discardChanges"), role: .destructive) { dismiss() }
             }
         }
         .interactiveDismissDisabled(hasChanges || isSaving)
@@ -441,7 +441,7 @@ private struct CollectionEditor: View {
                 errorMessage = error.localizedDescription
             } else {
                 needsReview = true
-                errorMessage = "Esito non confermato. Controlla le collezioni prima di riprovare. \(error.localizedDescription)"
+                errorMessage = L10n.text("collection.uncertain", error.localizedDescription)
             }
         }
     }

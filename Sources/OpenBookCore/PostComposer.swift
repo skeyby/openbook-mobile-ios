@@ -5,7 +5,7 @@ public enum PostVisibility: String, CaseIterable, Identifiable, Codable, Sendabl
     case `public`, unlisted, followers
     public var id: String { rawValue }
     public var title: String {
-        switch self { case .public: "Pubblico"; case .unlisted: "Non in elenco"; case .followers: "Solo follower" }
+        switch self { case .public: L10n.text("visibility.public"); case .unlisted: L10n.text("visibility.unlisted"); case .followers: L10n.text("visibility.followers") }
     }
 }
 
@@ -36,7 +36,7 @@ public struct NewPost: Encodable, Sendable {
                 location: PostCoordinates? = nil, generator: PostGenerator? = nil, quotedPostID: UUID? = nil) throws {
         let hasText = !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         guard hasText || (content.isEmpty && !(attachments?.isEmpty ?? true)) else {
-            throw OpenBookError.message("Scrivi il testo del post prima di pubblicare.")
+            throw OpenBookError.message(L10n.text("composer.required"))
         }
         postContent = content
         postVisibility = visibility
@@ -63,7 +63,7 @@ public enum PostCreationError: LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .uncertain(let detail):
-            "Pubblicazione non confermata. Il post potrebbe essere già stato creato: controlla la timeline prima di riprovare. \(detail)"
+            L10n.text("composer.unconfirmed", detail)
         }
     }
 }
@@ -120,7 +120,7 @@ public final class PostComposer {
         guard !isSubmitting, !uncertain, publication == nil, !attachments.contains(where: { $0.id == attachment.id }) else { return false }
         let candidates = attachments + [attachment]
         do {
-            guard let uploadLimits else { throw OpenBookError.message("Questa istanza non comunica i limiti di caricamento: gli allegati non sono disponibili.") }
+            guard let uploadLimits else { throw OpenBookError.message(L10n.text("attachments.noLimits")) }
             try uploadLimits.validate(files: candidates)
             if let draft = try? makeDraft(files: candidates) {
                 try uploadLimits.validate(requestBytes: MultipartPost.bodyByteCount(draft: draft, files: candidates))
@@ -185,7 +185,7 @@ public final class PostComposer {
             try limits?.validate(requestBytes: Int64(JSONEncoder().encode(draft).count))
             return
         }
-        guard let limits else { throw OpenBookError.message("Questa istanza non comunica i limiti di caricamento: gli allegati non sono disponibili.") }
+        guard let limits else { throw OpenBookError.message(L10n.text("attachments.noLimits")) }
         try limits.validate(files: files)
         try limits.validate(requestBytes: MultipartPost.bodyByteCount(draft: draft, files: files))
     }

@@ -59,9 +59,12 @@
 		EAC193D574B1443D8874D4C1 /* App/CollectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC193D574B1443D8874D4C2 /* App/CollectionsView.swift */; };
 		EAC193D574B1443D8874D4C3 /* Sources/OpenBookCore/Collections.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC193D574B1443D8874D4C4 /* Sources/OpenBookCore/Collections.swift */; };
 		F0AB126E76AC4AA9A0FA62B2 /* App/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F0AB126E76AC4AA9A0FA62B1 /* App/Assets.xcassets */; };
+		2DB9AFA076AC4AA9A0FA62B2 /* Localization/Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 2DB9AFA076AC4AA9A0FA62B1 /* Localization/Localizable.xcstrings */; };
+		2DB9AFA176AC4AA9A0FA62B2 /* Localization/InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 2DB9AFA176AC4AA9A0FA62B1 /* Localization/InfoPlist.xcstrings */; };
 		F4DBF95FDA5EC5E1E9AEB164 /* App/EditPostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D5F2D56B01210960ECE177 /* App/EditPostView.swift */; };
 		F5AB126E76AC4AA9A0FA6202 /* App/PostVideoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AB126E76AC4AA9A0FA6201 /* App/PostVideoView.swift */; };
 		F5C2753BD6F50E287952F722 /* Sources/OpenBookCore/Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3843CFE97786CB2656EB34E5 /* Sources/OpenBookCore/Models.swift */; };
+		1DB9AFA3D6F50E287952F722 /* Sources/OpenBookCore/L10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DB9AFA27786CB2656EB34E5 /* Sources/OpenBookCore/L10n.swift */; };
 		F812DC62162A4B70AA000001 /* Sources/OpenBookCore/Hashtags.swift in Sources */ = {isa = PBXBuildFile; fileRef = F812DC62162A4B70AA000002 /* Sources/OpenBookCore/Hashtags.swift */; };
 		F812DC62162A4B70AA000003 /* App/HashtagsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F812DC62162A4B70AA000004 /* App/HashtagsView.swift */; };
 		FBAB126E76AC4AA9A0FA62B2 /* Sources/OpenBookCore/ImageZoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBAB126E76AC4AA9A0FA62B1 /* Sources/OpenBookCore/ImageZoom.swift */; };
@@ -84,6 +87,7 @@
 		2E1418341971551D202DC2AF /* App/TimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/TimelineView.swift; sourceTree = SOURCE_ROOT; };
 		3633A7C5E651936796166A74 /* Sources/OpenBookCore/PostMarkdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PostMarkdown.swift; sourceTree = SOURCE_ROOT; };
 		3843CFE97786CB2656EB34E5 /* Sources/OpenBookCore/Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/Models.swift; sourceTree = SOURCE_ROOT; };
+		1DB9AFA27786CB2656EB34E5 /* Sources/OpenBookCore/L10n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/L10n.swift; sourceTree = SOURCE_ROOT; };
 		3935A4FBC0F617EE7435ADF7 /* App/PeopleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PeopleView.swift; sourceTree = SOURCE_ROOT; };
 		3BF2C0908FA1A949F0857078 /* App/AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AppStore.swift; sourceTree = SOURCE_ROOT; };
 		3F7465AC5AD6407FB5C8F5B0 /* Sources/OpenBookCore/DiscoverySearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/DiscoverySearch.swift; sourceTree = SOURCE_ROOT; };
@@ -133,6 +137,8 @@
 		EAC193D574B1443D8874D4C2 /* App/CollectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/CollectionsView.swift; sourceTree = SOURCE_ROOT; };
 		EAC193D574B1443D8874D4C4 /* Sources/OpenBookCore/Collections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/Collections.swift; sourceTree = SOURCE_ROOT; };
 		F0AB126E76AC4AA9A0FA62B1 /* App/Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = App/Assets.xcassets; sourceTree = SOURCE_ROOT; };
+		2DB9AFA076AC4AA9A0FA62B1 /* Localization/Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localization/Localizable.xcstrings; sourceTree = SOURCE_ROOT; };
+		2DB9AFA176AC4AA9A0FA62B1 /* Localization/InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localization/InfoPlist.xcstrings; sourceTree = SOURCE_ROOT; };
 		F362A8899E95740A1597C368 /* App/PostDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PostDetailView.swift; sourceTree = SOURCE_ROOT; };
 		F5AB126E76AC4AA9A0FA6201 /* App/PostVideoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PostVideoView.swift; sourceTree = SOURCE_ROOT; };
 		F812DC62162A4B70AA000002 /* Sources/OpenBookCore/Hashtags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/Hashtags.swift; sourceTree = SOURCE_ROOT; };
@@ -164,6 +170,8 @@
 			isa = PBXGroup;
 			children = (
 				F0AB126E76AC4AA9A0FA62B1 /* App/Assets.xcassets */,
+				2DB9AFA076AC4AA9A0FA62B1 /* Localization/Localizable.xcstrings */,
+				2DB9AFA176AC4AA9A0FA62B1 /* Localization/InfoPlist.xcstrings */,
 				D8863E7C24431086285FFFDC /* App/PostListView.swift */,
 				ADBB126E76AC4AA9A0FA62B3 /* App/FollowRequestsView.swift */,
 				EAAB126E76AC4AA9A0FA62B1 /* App/PostImageViewer.swift */,
@@ -228,6 +236,7 @@
 				54DB836857256E95182A9E7D /* Sources/OpenBookCore/APIClient.swift */,
 				930626057EFDF972D0078FA8 /* Sources/OpenBookCore/Instance.swift */,
 				3843CFE97786CB2656EB34E5 /* Sources/OpenBookCore/Models.swift */,
+				1DB9AFA27786CB2656EB34E5 /* Sources/OpenBookCore/L10n.swift */,
 				ABBBFD8F11DE81D4DD6D415E /* Sources/OpenBookCore/OAuth.swift */,
 			);
 			name = OpenBookCore;
@@ -299,11 +308,12 @@
 			};
 			buildConfigurationList = 41A2CC2D5321B7BB2E956CA5 /* Build configuration list for PBXProject "OpenBook" */;
 			compatibilityVersion = "Xcode 14.0";
-			developmentRegion = it;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				it,
 				en,
+				it,
+				fi,
 				Base,
 			);
 			mainGroup = E50290A24C49A459B43487C5;
@@ -323,6 +333,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				F0AB126E76AC4AA9A0FA62B2 /* App/Assets.xcassets in Resources */,
+				2DB9AFA076AC4AA9A0FA62B2 /* Localization/Localizable.xcstrings in Resources */,
+				2DB9AFA176AC4AA9A0FA62B2 /* Localization/InfoPlist.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -395,6 +407,7 @@
 				6928E22696EFB5BAD99B2FAE /* Sources/OpenBookCore/APIClient.swift in Sources */,
 				391810473412F6672193B0B4 /* Sources/OpenBookCore/Instance.swift in Sources */,
 				F5C2753BD6F50E287952F722 /* Sources/OpenBookCore/Models.swift in Sources */,
+				1DB9AFA3D6F50E287952F722 /* Sources/OpenBookCore/L10n.swift in Sources */,
 				BDC074DD3DFB9327046C61BA /* Sources/OpenBookCore/OAuth.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

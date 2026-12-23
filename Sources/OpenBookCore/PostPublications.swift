@@ -52,7 +52,7 @@ public final class PostPublications {
             return justPublished
         } catch {
             guard session == generation, !Task.isCancelled else { return false }
-            errors[id] = "\(error.localizedDescription) Puoi aggiornare lo stato senza inviare di nuovo il post."
+            errors[id] = L10n.text("upload.retryHint", error.localizedDescription)
             requiresReload.insert(id)
             return false
         }
@@ -71,7 +71,7 @@ public final class PostPublications {
             jobs.removeAll { $0.id == id }; errors[id] = nil; requiresReload.remove(id)
         } catch {
             guard session == generation else { return }
-            errors[id] = "Annullamento non confermato. \(error.localizedDescription) Aggiorna lo stato prima di riprovare."
+            errors[id] = L10n.text("upload.cancelFailed", error.localizedDescription)
             requiresReload.insert(id)
         }
     }

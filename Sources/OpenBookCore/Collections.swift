@@ -4,7 +4,7 @@ import Observation
 public enum CollectionVisibility: String, Codable, CaseIterable, Identifiable, Sendable {
     case `private`, `public`
     public var id: String { rawValue }
-    public var title: String { self == .private ? "Privata" : "Pubblica" }
+    public var title: String { self == .private ? L10n.text("visibility.private") : L10n.text("collection.public") }
 }
 
 public enum CollectionItem: Hashable, Sendable {
@@ -243,7 +243,7 @@ public final class CollectionMembership {
                        credentials: () async throws -> Credentials) async throws -> SavedCollection {
         let id = collection.id.lowercased()
         guard collection.isOwned(by: personID), editing.insert(id).inserted else {
-            throw OpenBookError.message("Modifica della collezione non disponibile.")
+            throw OpenBookError.message(L10n.text("collection.editDisabled"))
         }
         let session = generation
         defer { if session == generation { editing.remove(id) } }
@@ -256,7 +256,7 @@ public final class CollectionMembership {
     }
 
     private func begin(_ item: CollectionItem) throws -> Int {
-        guard pending.insert(item).inserted else { throw OpenBookError.message("Salvataggio già in corso.") }
+        guard pending.insert(item).inserted else { throw OpenBookError.message(L10n.text("edit.busy")) }
         revision += 1
         return generation
     }

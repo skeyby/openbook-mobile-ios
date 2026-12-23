@@ -73,9 +73,9 @@ final class PostLocationRequest {
         if let location {
             onLocation?(location)
         } else if denied {
-            message = "Accesso alla posizione non consentito. Puoi abilitarlo nelle impostazioni di sistema."
+            message = L10n.text("location.denied")
         } else {
-            message = "Posizione non disponibile. Riprova oppure pubblica senza località."
+            message = L10n.text("location.failed")
         }
     }
 }

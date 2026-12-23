@@ -208,7 +208,7 @@ public final class NotificationInbox {
             return true
         } catch is CancellationError { }
         catch {
-            if session == generation { writeError = "Lettura non confermata. \(error.localizedDescription)" }
+            if session == generation { writeError = L10n.text("notifications.readFailed", error.localizedDescription) }
         }
         return false
     }

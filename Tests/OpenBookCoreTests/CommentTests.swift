@@ -308,11 +308,11 @@ private final class CommentProtocol: URLProtocol, @unchecked Sendable {
         CommentBackend.shared.update(key) { $0.failure = 403; $0.errorCode = "emailVerificationRequired" }
         let composer = PostComposer(api: api); composer.content = "Post"
         #expect(await composer.submit(credentials: { credentials }) == nil)
-        #expect(composer.errorMessage?.contains("Verifica il tuo indirizzo email") == true && !composer.uncertain && composer.hasDraft)
+        #expect(composer.errorMessage?.contains(L10n.text("composer.verifyEmail")) == true && !composer.uncertain && composer.hasDraft)
         let editor = CommentEditor(postID: commentPostID, mode: .create(parentID: nil, parentName: nil), currentPersonID: commentOwnID, api: api)
         editor.content = "Comment"
         #expect(!(await editor.save(using: CommentManagement(api: api)) { credentials }))
-        #expect(editor.errorMessage?.contains("Verifica il tuo indirizzo email") == true && !editor.uncertain && editor.hasDraft)
+        #expect(editor.errorMessage?.contains(L10n.text("composer.verifyEmail")) == true && !editor.uncertain && editor.hasDraft)
         CommentBackend.shared.update(key) { $0.failure = nil }
         #expect(await composer.submit(credentials: { credentials }) != nil)
         #expect(await editor.save(using: CommentManagement(api: api)) { credentials })

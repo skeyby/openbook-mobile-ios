@@ -19,7 +19,7 @@ private struct PickedPostMedia: Transferable, Sendable {
         let imageType = CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceGetType($0) }.flatMap { UTType($0 as String) }
         guard let type = imageType ?? UTType(filenameExtension: url.pathExtension),
               type.conforms(to: .image) || type.conforms(to: .movie), let mime = type.preferredMIMEType else {
-            throw OpenBookError.message("Non è possibile riconoscere il formato della foto o del video.")
+            throw OpenBookError.message(L10n.text("media.unknown"))
         }
         return Self(file: try DraftMediaFile(copying: url, mimeType: mime))
     }
@@ -60,23 +60,23 @@ struct PostMediaPickerView: View {
         return .any(of: [.images, .videos])
     }
     private var pickerTitle: String {
-        guard let limits = composer.uploadLimits else { return "Foto o video" }
-        return limits.allowsVideo ? (limits.allowsImages ? "Foto o video" : "Video") : "Foto"
+        guard let limits = composer.uploadLimits else { return L10n.text("media.photoVideo") }
+        return limits.allowsVideo ? (limits.allowsImages ? L10n.text("media.photoVideo") : L10n.text("media.video")) : L10n.text("media.photo")
     }
     #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Allegati")
+                Text(L10n.text("attachments.title"))
                     .font(.subheadline.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if let limits = composer.uploadLimits, limits.allowsMedia {
-                    Text("\(composer.attachments.count) di \(limits.maxAttachmentsPerPost)")
+                    Text(L10n.text("attachments.counter", composer.attachments.count, limits.maxAttachmentsPerPost))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
-                        .accessibilityLabel("\(composer.attachments.count) allegati su un massimo di \(limits.maxAttachmentsPerPost)")
+                        .accessibilityLabel(L10n.text("attachments.limitCount", composer.attachments.count, limits.maxAttachmentsPerPost))
                 }
             }
             if let limits = composer.uploadLimits, limits.allowsMedia {
@@ -91,23 +91,23 @@ struct PostMediaPickerView: View {
                 #endif
                 .disabled(!canAdd)
             } else if store.instanceMetadataError != nil {
-                Text("Impossibile verificare i limiti degli allegati.")
+                Text(L10n.text("attachments.checkFailed"))
                     .font(.footnote).foregroundStyle(.secondary)
-                Button("Riprova", action: reloadLimits)
+                Button(L10n.text("action.retry"), action: reloadLimits)
                     .font(.footnote).disabled(composer.isBusy)
             } else if store.instanceMetadata == nil {
-                ProgressView("Verifica disponibilità allegati…")
+                ProgressView(L10n.text("attachments.checking"))
                     .controlSize(.small).font(.footnote)
             } else {
-                Text("Gli allegati non sono disponibili su questa istanza.")
+                Text(L10n.text("attachments.unsupported"))
                     .font(.footnote).foregroundStyle(.secondary)
-                Button("Aggiorna disponibilità", action: reloadLimits)
+                Button(L10n.text("attachments.refresh"), action: reloadLimits)
                     .font(.footnote).disabled(composer.isBusy)
             }
             if composer.isImporting {
                 HStack {
-                    ProgressView("Preparazione allegati…")
-                    Button("Interrompi") { importTask?.cancel() }
+                    ProgressView(L10n.text("attachments.preparing"))
+                    Button(L10n.text("action.stop")) { importTask?.cancel() }
                 }
             }
             if let importError, importError != composer.errorMessage {
@@ -118,7 +118,7 @@ struct PostMediaPickerView: View {
                 attachmentRow(attachment, at: index)
             }
             if let limits = composer.uploadLimits, limits.allowsMedia {
-                DisclosureGroup("Limiti di caricamento") {
+                DisclosureGroup(L10n.text("attachments.limits")) {
                     uploadDetails(limits)
                         .padding(.top, 6)
                 }
@@ -133,7 +133,7 @@ struct PostMediaPickerView: View {
             selection = []
             importItems(items) { item, _, _ in
                 guard let picked = try await item.loadTransferable(type: PickedPostMedia.self) else {
-                    throw OpenBookError.message("Impossibile importare un allegato dalla libreria.")
+                    throw OpenBookError.message(L10n.text("attachments.importFailed"))
                 }
                 return picked.file
             }
@@ -157,9 +157,9 @@ struct PostMediaPickerView: View {
                 isPickingFiles = true
             } label: {
                 #if os(iOS)
-                Label("Audio da File", systemImage: "waveform")
+                Label(L10n.text("attachments.audio"), systemImage: "waveform")
                 #else
-                Label("Allega file", systemImage: "paperclip")
+                Label(L10n.text("attachments.add"), systemImage: "paperclip")
                 #endif
             }
         }
@@ -168,24 +168,24 @@ struct PostMediaPickerView: View {
     private func uploadDetails(_ limits: InstanceUploadLimits) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if limits.allowsImages {
-                Text("Foto e audio fino a \(InstanceUploadLimits.describe(limits.maxAttachmentBytes)) per file.")
+                Text(L10n.text("attachments.fileLimit", InstanceUploadLimits.describe(limits.maxAttachmentBytes)))
             }
             if limits.allowsVideo, let videoBytes = limits.maxVideoAttachmentBytes {
-                Text("Video fino a \(InstanceUploadLimits.describe(videoBytes)) per file. L’istanza li elabora prima della pubblicazione.")
+                Text(L10n.text("attachments.videoLimit", InstanceUploadLimits.describe(videoBytes)))
             } else {
-                Text("Questa istanza non supporta i video.")
+                Text(L10n.text("attachments.noVideo"))
             }
             if let bytes = composer.requestByteCount, let maximum = limits.maxRequestBytes {
-                Text("Dimensione totale dell’invio: \(InstanceUploadLimits.describe(bytes)) di \(InstanceUploadLimits.describe(maximum)).")
+                Text(L10n.text("attachments.totalLimit", InstanceUploadLimits.describe(bytes), InstanceUploadLimits.describe(maximum)))
             } else if let maximum = limits.maxRequestBytes {
-                Text("Dimensione totale dell’invio fino a \(InstanceUploadLimits.describe(maximum)), inclusi testo e allegati.")
+                Text(L10n.text("attachments.totalMax", InstanceUploadLimits.describe(maximum)))
             } else if let bytes = composer.requestByteCount {
-                Text("Dimensione totale dell’invio: \(InstanceUploadLimits.describe(bytes)).")
+                Text(L10n.text("attachments.total", InstanceUploadLimits.describe(bytes)))
             }
             if store.instanceMetadataError != nil {
-                Text("Impossibile aggiornare i limiti. Sono mostrati gli ultimi valori disponibili.")
+                Text(L10n.text("attachments.stale"))
             }
-            Button("Aggiorna limiti", action: reloadLimits)
+            Button(L10n.text("attachments.refreshLimits"), action: reloadLimits)
                 .disabled(composer.isBusy)
         }
         .foregroundStyle(.secondary)
@@ -201,7 +201,7 @@ struct PostMediaPickerView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Anteprima allegato \(index + 1)")
+                .accessibilityLabel(L10n.text("attachment.previewIndex", index + 1))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(attachment.file.mediaTitle).font(.subheadline.weight(.semibold))
                     Text(ByteCountFormatter.string(fromByteCount: Int64(attachment.file.byteCount), countStyle: .file))
@@ -210,16 +210,16 @@ struct PostMediaPickerView: View {
                 }
                 Spacer()
                 Menu {
-                    Button("Sposta prima", systemImage: "arrow.up") {
+                    Button(L10n.text("attachment.earlier"), systemImage: "arrow.up") {
                         composer.moveAttachment(id: attachment.id, offset: -1)
                     }
                     .disabled(index == 0)
-                    Button("Sposta dopo", systemImage: "arrow.down") {
+                    Button(L10n.text("attachment.later"), systemImage: "arrow.down") {
                         composer.moveAttachment(id: attachment.id, offset: 1)
                     }
                     .disabled(index == composer.attachments.count - 1)
                     Divider()
-                    Button("Rimuovi allegato", systemImage: "trash", role: .destructive) {
+                    Button(L10n.text("attachment.remove"), systemImage: "trash", role: .destructive) {
                         composer.removeAttachment(id: attachment.id)
                         importError = nil
                     }
@@ -232,15 +232,15 @@ struct PostMediaPickerView: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .accessibilityLabel("Azioni per l’allegato \(index + 1)")
+                .accessibilityLabel(L10n.text("attachment.actions", index + 1))
             }
-            TextField("Descrizione alternativa (facoltativa)", text: Binding(
+            TextField(L10n.text("attachment.alt"), text: Binding(
                 get: { composer.attachments.first { $0.id == attachment.id }?.altText ?? "" },
                 set: { composer.setAltText(id: attachment.id, text: $0) }), axis: .vertical)
                 .textFieldStyle(.roundedBorder)
-                .accessibilityLabel("Descrizione alternativa allegato \(index + 1)")
+                .accessibilityLabel(L10n.text("attachment.altIndex", index + 1))
             if attachment.altText.unicodeScalars.count > 1000 {
-                Text("La descrizione può contenere al massimo 1000 caratteri.")
+                Text(L10n.text("attachment.altLimit"))
                     .font(.caption).foregroundStyle(.red)
             }
         }
@@ -276,7 +276,7 @@ struct PostMediaPickerView: View {
                 do {
                     try Task.checkCancellation()
                     guard let limits = composer.uploadLimits, remaining > 0 else {
-                        importError = "È stato raggiunto il numero massimo di allegati consentito dall’istanza."
+                        importError = L10n.text("attachments.full")
                         break
                     }
                     let file = try await load(item, limits, composer.attachments.count + 1)
@@ -309,12 +309,12 @@ private final class SelectedMediaFile: @unchecked Sendable {
                     try Task.checkCancellation()
                     let info = try file.resourceValues(forKeys: [.contentTypeKey, .isRegularFileKey, .fileSizeKey])
                     guard info.isRegularFile == true, let size = info.fileSize, size > 0 else {
-                        throw OpenBookError.message("Il file selezionato è vuoto o non disponibile.")
+                        throw OpenBookError.message(L10n.text("attachment.empty"))
                     }
                     let candidates = [info.contentType, UTType(filenameExtension: file.pathExtension)].compactMap { $0 }
                     guard let type = candidates.first(where: { candidate in types.contains(where: candidate.conforms(to:)) }),
                           let mime = type.preferredMIMEType else {
-                        throw OpenBookError.message("Il formato del file selezionato non è supportato.")
+                        throw OpenBookError.message(L10n.text("attachment.unsupported"))
                     }
                     try limits.validateFile(mimeType: mime, byteCount: Int64(size), position: position)
                     return try DraftMediaFile(copying: file, mimeType: mime)
@@ -322,7 +322,7 @@ private final class SelectedMediaFile: @unchecked Sendable {
             }
             try Task.checkCancellation()
             if let coordinationError { throw coordinationError }
-            guard let result else { throw OpenBookError.message("Impossibile leggere il file selezionato.") }
+            guard let result else { throw OpenBookError.message(L10n.text("attachment.unreadable")) }
             return try result.get()
         }
         return try await withTaskCancellationHandler {
@@ -336,9 +336,9 @@ private final class SelectedMediaFile: @unchecked Sendable {
 
 private extension DraftMediaFile {
     var mediaTitle: String {
-        if mimeType.hasPrefix("video/") { return "Video" }
-        if mimeType.hasPrefix("audio/") { return "Audio" }
-        return "Foto"
+        if mimeType.hasPrefix("video/") { return L10n.text("media.video") }
+        if mimeType.hasPrefix("audio/") { return L10n.text("media.audio") }
+        return L10n.text("media.photo")
     }
 
     var mediaIcon: String {
@@ -382,11 +382,11 @@ private struct DraftMediaPreview: View {
                 if file.mimeType.hasPrefix("image/") { DraftMediaThumbnail(file: file, maxPixels: 2048) }
                 else { VideoPlayer(player: player) }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .navigationTitle("Anteprima allegato")
+                .navigationTitle(L10n.text("attachment.preview"))
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Chiudi") { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.text("action.close")) { dismiss() } } }
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 300)

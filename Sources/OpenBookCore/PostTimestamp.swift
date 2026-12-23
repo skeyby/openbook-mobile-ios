@@ -8,13 +8,12 @@ public enum PostTimestamp {
         return parser.date(from: timestamp) ?? ISO8601DateFormatter().date(from: timestamp)
     }
 
-    public static func text(for date: Date, now: Date, locale: Locale = Locale(identifier: "it_IT"), timeZone: TimeZone = .current) -> String {
+    public static func text(for date: Date, now: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
         let elapsed = now.timeIntervalSince(date)
         guard elapsed >= 0, elapsed < 86_400 else {
             return date.formatted(Date.FormatStyle(locale: locale, timeZone: timeZone)
                 .day().month().year().hour().minute())
         }
-        guard elapsed >= 1 else { return "Adesso" }
         let components: DateComponents
         if elapsed < 60 {
             components = DateComponents(second: -Int(elapsed))
@@ -26,7 +25,8 @@ public enum PostTimestamp {
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = locale
         formatter.unitsStyle = .full
-        formatter.dateTimeStyle = .numeric
+        formatter.dateTimeStyle = elapsed < 1 ? .named : .numeric
+        formatter.formattingContext = .beginningOfSentence
         return formatter.localizedString(from: components)
     }
 

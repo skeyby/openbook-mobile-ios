@@ -72,13 +72,13 @@ struct SearchPanel: View {
         HStack(spacing: 4) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField("Profili e hashtag", text: Binding(get: { search.query }, set: search.updateQuery))
+                TextField(L10n.text("search.scope"), text: Binding(get: { search.query }, set: search.updateQuery))
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
                     #endif
                     .textFieldStyle(.plain)
-                    .accessibilityLabel("Cerca profili e hashtag")
+                    .accessibilityLabel(L10n.text("search.placeholder"))
                     .accessibilityIdentifier("profile-search-field")
                     .focused($isQueryFocused)
                     .submitLabel(.search)
@@ -92,7 +92,7 @@ struct SearchPanel: View {
                 isQueryFocused = false
                 close()
             } label: {
-                Label("Chiudi ricerca", systemImage: "xmark")
+                Label(L10n.text("search.close"), systemImage: "xmark")
                     .labelStyle(.iconOnly)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
@@ -151,26 +151,26 @@ struct SearchPanel: View {
         switch search.state {
         case .idle: EmptyView()
         case .loading:
-            ProgressView("Ricerca in corso…").padding(8)
+            ProgressView(L10n.text("search.busy")).padding(8)
         case .results(let result):
             let profiles = result.profiles ?? []
             let hashtags = result.hashtags ?? []
             let exact = missingExactHashtag(in: result)
             if profiles.isEmpty && hashtags.isEmpty && exact == nil {
-                Text("Nessun risultato.").foregroundStyle(.secondary).padding(8)
+                Text(L10n.text("search.empty")).foregroundStyle(.secondary).padding(8)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     if !profiles.isEmpty {
-                        sectionTitle("Profili")
+                        sectionTitle(L10n.text("profiles.title"))
                         ForEach(profiles) { person in
                             resultRow(person, height: rowHeight)
                             if person.id != profiles.last?.id { Divider() }
                         }
                     }
                     if !hashtags.isEmpty || exact != nil {
-                        sectionTitle("Hashtag")
+                        sectionTitle(L10n.text("tags.title"))
                         if let exact {
-                            tagRow(exact, label: "Apri \(exact.title)", height: rowHeight)
+                            tagRow(exact, label: L10n.text("action.openNamed", exact.title), height: rowHeight)
                             if !hashtags.isEmpty { Divider() }
                         }
                         ForEach(hashtags) { hashtag in
@@ -184,16 +184,16 @@ struct SearchPanel: View {
         case .unavailable:
             VStack(alignment: .leading, spacing: 4) {
                 Text(search.query.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("#")
-                     ? "La ricerca degli hashtag non è disponibile su questa istanza."
-                     : "La ricerca non è disponibile su questa istanza.")
+                     ? L10n.text("search.noTags")
+                     : L10n.text("search.disabled"))
                     .foregroundStyle(.secondary)
-                Button("Riprova") { search.submit() }
+                Button(L10n.text("action.retry")) { search.submit() }
             }
             .padding(8)
         case .failure(let message):
             VStack(alignment: .leading, spacing: 4) {
                 Text(message).foregroundStyle(.secondary)
-                Button("Riprova") { search.submit() }
+                Button(L10n.text("action.retry")) { search.submit() }
             }
             .padding(8)
         }
@@ -232,7 +232,7 @@ struct SearchPanel: View {
                 if store.hashtagFollows.states[tag] == .accepted {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(.tint)
-                        .accessibilityLabel("Segui già")
+                        .accessibilityLabel(L10n.text("follow.already"))
                 }
                 Image(systemName: "chevron.right").font(.caption)
                     .foregroundStyle(.secondary).accessibilityHidden(true)
@@ -292,7 +292,7 @@ struct PersonView: View {
     var body: some View {
         Group {
             if let person {
-                PostListView(source: postSource(for: person), api: store.api, title: "Post", isRefreshingHeader: isLoading,
+                PostListView(source: postSource(for: person), api: store.api, title: L10n.text("posts.title"), isRefreshingHeader: isLoading,
                              columnWidth: FeedLayout.columnWidth, refreshHeader: {
                     guard await load() else { return false }
                     await loadCollections(for: person.id, reset: true)
@@ -304,28 +304,28 @@ struct PersonView: View {
                         }
                         .listRowInsets(profileRowInsets ?? EdgeInsets(top: 4, leading: 18, bottom: 4, trailing: 18))
                     }
-                    Section("Connessioni") {
+                    Section(L10n.text("profile.connections")) {
                         if postSource(for: person) == .mine {
-                            NavigationLink("Richieste di follow", value: AppRoute.followRequests)
+                            NavigationLink(L10n.text("requests.title"), value: AppRoute.followRequests)
                                 .listRowInsets(profileRowInsets)
                         }
                         NavigationLink(value: AppRoute.people(person.personId, .followers)) {
-                            CountRow(title: "Follower", count: person.personFollowersCount)
+                            CountRow(title: L10n.text("profile.followers"), count: person.personFollowersCount)
                         }
                         .listRowInsets(profileRowInsets)
                         NavigationLink(value: AppRoute.people(person.personId, .following)) {
-                            CountRow(title: "Seguiti", count: person.personFollowingCount)
+                            CountRow(title: L10n.text("profile.following"), count: person.personFollowingCount)
                         }
                         .listRowInsets(profileRowInsets)
                     }
                     if let destination = person.personAttributes.personMovedTo {
-                        Section("Account trasferito") {
-                            NavigationLink("Apri il nuovo profilo", value: AppRoute.person(destination.personId))
+                        Section(L10n.text("account.moved")) {
+                            NavigationLink(L10n.text("profile.openNew"), value: AppRoute.person(destination.personId))
                                 .listRowInsets(profileRowInsets)
                         }
                     }
                     if let fields = person.personProfile.personFields, !fields.isEmpty {
-                        Section("Informazioni") {
+                        Section(L10n.text("profile.about")) {
                             ForEach(Array(fields.enumerated()), id: \.offset) { _, field in
                                 VStack(alignment: .leading, spacing: 4) {
                                     CustomEmojiText(field.label, emojis: person.personAttributes.personCustomEmojis, textStyle: .caption)
@@ -337,7 +337,7 @@ struct PersonView: View {
                         }
                     }
                     if !profileCollections.items.isEmpty {
-                        Section("Collezioni") {
+                        Section(L10n.text("collections.title")) {
                             ForEach(profileCollections.items) { collection in
                                 CollectionLink(collection: collection).listRowInsets(profileRowInsets)
                             }
@@ -357,16 +357,16 @@ struct PersonView: View {
                 }
                 .sheet(isPresented: $showCollections) { CollectionPicker(item: .person(person.id.lowercased())) }
             } else if isLoading {
-                ProgressView("Caricamento profilo…")
+                ProgressView(L10n.text("profile.loading"))
             } else {
                 ContentUnavailableView {
-                    Label("Profilo non disponibile", systemImage: "person.crop.circle.badge.questionmark")
-                } description: { Text(errorMessage ?? "Impossibile caricare il profilo.") } actions: {
-                    Button("Riprova") { Task { await load() } }
+                    Label(L10n.text("profile.unavailable"), systemImage: "person.crop.circle.badge.questionmark")
+                } description: { Text(errorMessage ?? L10n.text("profile.loadFailed")) } actions: {
+                    Button(L10n.text("action.retry")) { Task { await load() } }
                 }
             }
         }
-        .navigationTitle(target == .mine ? "Il mio profilo" : "Profilo")
+        .navigationTitle(target == .mine ? L10n.text("profile.mine") : L10n.text("profile.title"))
         .toolbar {
             if !store.conversations.messagingUnavailable {
                 ToolbarItem {
@@ -391,7 +391,7 @@ struct PersonView: View {
                 followControl(id: id)
                 if person.personStatus == "active", store.currentPersonID != nil,
                    let recipientID = UUID(uuidString: id), !store.conversations.messagingUnavailable {
-                    ProfileAction("Messaggio", icon: "envelope") {
+                    ProfileAction(L10n.text("profile.message"), icon: "envelope") {
                         let contact = MessageContact(id: recipientID, name: person.personProfile.personName,
                                                      handle: person.handle, avatar: person.personProfile.personAvatar)
                         navigation.path.append(.newMessage(contact))
@@ -399,8 +399,8 @@ struct PersonView: View {
                 }
             }
             if person.personStatus == "active" {
-                ProfileAction("Salva", icon: "bookmark") { showCollections = true }
-                    .accessibilityLabel("Salva profilo in una collezione")
+                ProfileAction(L10n.text("action.save"), icon: "bookmark") { showCollections = true }
+                    .accessibilityLabel(L10n.text("profile.save"))
                     .accessibilityIdentifier("profile-save-button")
             }
         }
@@ -411,9 +411,9 @@ struct PersonView: View {
             if let error = store.follows.errors[id] {
                 Text(error).font(.footnote).foregroundStyle(.red)
             } else if store.currentPersonID == nil {
-                Text("Identità dell’account non disponibile").font(.caption).foregroundStyle(.secondary)
+                Text(L10n.text("account.noIdentity")).font(.caption).foregroundStyle(.secondary)
             } else if store.follows.states[id]?.status == nil && !store.follows.pending.contains(id) {
-                Text("Stato del segui non disponibile").font(.caption).foregroundStyle(.secondary)
+                Text(L10n.text("follow.unavailable")).font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -435,41 +435,41 @@ struct PersonView: View {
         if store.follows.pending.contains(id) {
             VStack(spacing: 5) {
                 ProgressView().controlSize(.small).frame(width: 44, height: 44)
-                Text("Aggiorno…").font(.caption)
+                Text(L10n.text("status.refreshing")).font(.caption)
             }
             .frame(maxWidth: .infinity)
         } else if store.currentPersonID == nil {
-            ProfileAction("Ricarica", icon: "arrow.clockwise") { Task { _ = await load() } }
+            ProfileAction(L10n.text("action.reload"), icon: "arrow.clockwise") { Task { _ = await load() } }
                 .disabled(isLoading)
-                .accessibilityLabel("Ricarica account")
+                .accessibilityLabel(L10n.text("account.reload"))
         } else if let status = store.follows.states[id]?.status {
             Group {
                 switch status {
                 case .none:
-                    ProfileAction("Segui", icon: "person.badge.plus") { toggleFollow(id, status: status) }
+                    ProfileAction(L10n.text("follow.action"), icon: "person.badge.plus") { toggleFollow(id, status: status) }
                 case .pending:
-                    ProfileAction("In attesa", icon: "clock") { confirmFollowRemoval = true }
-                        .accessibilityHint("Annulla la richiesta di seguito")
+                    ProfileAction(L10n.text("follow.pending"), icon: "clock") { confirmFollowRemoval = true }
+                        .accessibilityHint(L10n.text("follow.cancelHint"))
                 case .accepted:
-                    ProfileAction("Seguito", icon: "checkmark", selected: true) { confirmFollowRemoval = true }
-                        .accessibilityHint("Smetti di seguire questo profilo")
+                    ProfileAction(L10n.text("follow.active"), icon: "checkmark", selected: true) { confirmFollowRemoval = true }
+                        .accessibilityHint(L10n.text("follow.stopHint"))
                 }
             }
             .disabled(isLoading)
             .accessibilityIdentifier("profile-follow-button")
-            .confirmationDialog(status == .pending ? "Annullare la richiesta?" : "Smettere di seguire questo profilo?",
+            .confirmationDialog(status == .pending ? L10n.text("follow.cancelPrompt") : L10n.text("follow.stopPrompt"),
                                 isPresented: $confirmFollowRemoval, titleVisibility: .visible) {
-                Button(status == .pending ? "Annulla richiesta" : "Non seguire più", role: .destructive) {
+                Button(status == .pending ? L10n.text("follow.cancel") : L10n.text("follow.stop"), role: .destructive) {
                     toggleFollow(id, status: status)
                 }
-                Button("Indietro", role: .cancel) {}
+                Button(L10n.text("action.back"), role: .cancel) {}
             }
         } else {
-            ProfileAction("Riprova", icon: "arrow.clockwise") {
+            ProfileAction(L10n.text("action.retry"), icon: "arrow.clockwise") {
                 Task { await store.follows.load(personID: id) { try await store.authorizedCredentials() } }
             }
             .disabled(isLoading)
-            .accessibilityLabel("Aggiorna stato segui")
+            .accessibilityLabel(L10n.text("follow.refresh"))
         }
     }
 
@@ -606,9 +606,9 @@ private struct ProfileHeader<Actions: View>: View {
                 actions()
                 if person.personStatus == "inactive" || person.personAttributes.personMemorial || person.personAttributes.personFollowApproval {
                     VStack(alignment: .leading, spacing: 4) {
-                        if person.personStatus == "inactive" { Label("Account inattivo", systemImage: "pause.circle") }
-                        if person.personAttributes.personMemorial { Label("Account commemorativo", systemImage: "heart") }
-                        if person.personAttributes.personFollowApproval { Label("Richieste di seguito soggette ad approvazione", systemImage: "lock") }
+                        if person.personStatus == "inactive" { Label(L10n.text("account.inactive"), systemImage: "pause.circle") }
+                        if person.personAttributes.personMemorial { Label(L10n.text("account.memorial"), systemImage: "heart") }
+                        if person.personAttributes.personFollowApproval { Label(L10n.text("follow.approval"), systemImage: "lock") }
                     }
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -617,7 +617,7 @@ private struct ProfileHeader<Actions: View>: View {
             if let summary = person.personProfile.personSummary, !summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Divider()
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Biografia").font(.headline).accessibilityAddTraits(.isHeader)
+                    Text(L10n.text("profile.bio")).font(.headline).accessibilityAddTraits(.isHeader)
                     MarkdownPostView(summary, baseURL: person.personUri, emojis: person.personAttributes.personCustomEmojis)
                         .lineSpacing(3)
                 }
@@ -638,7 +638,7 @@ private struct ProfileHeader<Actions: View>: View {
             if let avatarURL = safeImageURL(person.personProfile.personAvatar) {
                 Button {
                     openAvatar(PostImageSelection(id: "avatar-\(person.id)", url: avatarURL,
-                                                  description: "Foto profilo di \(person.personProfile.personName)"))
+                                                  description: L10n.text("profile.photo", person.personProfile.personName)))
                 } label: {
                     Avatar(url: avatarURL, size: 64)
                         .shadow(color: .black.opacity(overCover ? 0.48 : 0), radius: 4, y: 2)
@@ -655,8 +655,8 @@ private struct ProfileHeader<Actions: View>: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Apri foto profilo di \(person.personProfile.personName)")
-                .accessibilityHint("Apre la foto a tutto schermo con zoom")
+                .accessibilityLabel(L10n.text("profile.openPhoto", person.personProfile.personName))
+                .accessibilityHint(L10n.text("profile.photoHint"))
             } else {
                 Avatar(url: nil, size: 64)
             }
@@ -675,9 +675,9 @@ private struct ProfileHeader<Actions: View>: View {
     @ViewBuilder
     private var accountType: some View {
         switch person.personType {
-        case "application": Label("Applicazione", systemImage: "app.badge")
-        case "feed": Label("Feed", systemImage: "dot.radiowaves.left.and.right")
-        case "group": Label("Comunità", systemImage: "person.3")
+        case "application": Label(L10n.text("account.application"), systemImage: "app.badge")
+        case "feed": Label(L10n.text("account.feed"), systemImage: "dot.radiowaves.left.and.right")
+        case "group": Label(L10n.text("account.community"), systemImage: "person.3")
         default: EmptyView()
         }
     }
@@ -690,7 +690,7 @@ struct CountRow: View {
         HStack {
             Text(title)
             Spacer()
-            Text(count.map { String($0) } ?? "Non disponibile").foregroundStyle(.secondary)
+            Text(count.map { String($0) } ?? L10n.text("status.unavailable")).foregroundStyle(.secondary)
         }
     }
 }
@@ -721,7 +721,7 @@ struct BackNavigation: ViewModifier {
             .navigationBarBackButtonHidden()
             .toolbar {
                 ToolbarItem(placement: .navigation) {
-                    Button("Indietro", systemImage: "chevron.left") { dismiss() }
+                    Button(L10n.text("action.back"), systemImage: "chevron.left") { dismiss() }
                         .keyboardShortcut("[", modifiers: .command)
                 }
             }

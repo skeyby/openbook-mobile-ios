@@ -79,7 +79,7 @@ public final class IncomingFollowRequests {
             guard session == generation else { return false }
             // No automatic replay: the request may have been withdrawn or handled meanwhile.
             requiresReload = true
-            errorMessage = "\(error.localizedDescription) Ricarica le richieste prima di riprovare."
+            errorMessage = L10n.text("error.reloadRequests", error.localizedDescription)
             if case OpenBookError.http(let code, _) = error, [401, 403].contains(code) {
                 people = []; cursor = nil; hasNext = false; hasLoaded = false
             }

@@ -21,18 +21,18 @@ struct PeopleView: View {
                 ForEach(people) { person in
                     PersonReferenceLink(person: person)
                 }
-            } footer: { Text("Le liste remote possono essere incomplete: mostrano solo persone note a questa istanza.") }
-            if loading && !hasNext { ProgressView("Caricamento…") }
+            } footer: { Text(L10n.text("people.remoteHint")) }
+            if loading && !hasNext { ProgressView(L10n.text("status.loading")) }
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.red)
-                Button(requiresReload ? "Ricarica dall’inizio" : "Riprova") {
+                Button(requiresReload ? L10n.text("action.restart") : L10n.text("action.retry")) {
                     Task { await load(reset: requiresReload || !loaded) }
                 }
             } else if loaded && people.isEmpty {
-                Text("Nessuna persona da mostrare.").foregroundStyle(.secondary)
+                Text(L10n.text("people.empty")).foregroundStyle(.secondary)
             }
             if hasNext && errorMessage == nil {
-                ProgressView("Altre persone…")
+                ProgressView(L10n.text("people.more"))
                     .frame(maxWidth: .infinity)
                     .task(id: pageRevision) { await load(reset: false) }
             }

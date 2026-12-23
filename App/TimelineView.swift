@@ -71,16 +71,16 @@ struct TimelineView: View {
                 composeQuote(post)
             }
         }
-        .alert("Hai già una bozza", isPresented: Binding(
+        .alert(L10n.text("draft.exists"), isPresented: Binding(
             get: { pendingQuote != nil }, set: { if !$0 { pendingQuote = nil } }
         ), presenting: pendingQuote) { post in
-            Button("Riprendi bozza") { isComposing = true }
-            Button("Elimina bozza e cita", role: .destructive) {
+            Button(L10n.text("draft.resume")) { isComposing = true }
+            Button(L10n.text("draft.discardQuote"), role: .destructive) {
                 composeQuote(post, replacingDraft: true)
             }
-            Button("Annulla", role: .cancel) {}
+            Button(L10n.text("action.cancel"), role: .cancel) {}
         } message: { _ in
-            Text("Per iniziare un nuovo post con questa citazione devi eliminare la bozza precedente.")
+            Text(L10n.text("draft.quoteHint"))
         }
         .onChange(of: navigation.path.isEmpty) {
             if navigation.path.isEmpty { refreshAfterHashtagChange() }
@@ -137,7 +137,7 @@ struct TimelineView: View {
                     }
                     #endif
                     ToolbarItem {
-                        Button(composer.hasDraft ? "Riprendi bozza" : "Nuovo post", systemImage: "square.and.pencil") { publicationMessage = nil; isComposing = true }
+                        Button(composer.hasDraft ? L10n.text("draft.resume") : L10n.text("composer.new"), systemImage: "square.and.pencil") { publicationMessage = nil; isComposing = true }
                             .accessibilityIdentifier("new-post-button")
                     }
                     ToolbarItem {
@@ -149,10 +149,10 @@ struct TimelineView: View {
                         ToolbarItem { accountMenu { EmptyView() } }
                     }
                 }
-                .confirmationDialog("Scollegare l’istanza da questo dispositivo?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
-                    Button("Scollega", role: .destructive) { store.disconnect() }
+                .confirmationDialog(L10n.text("account.disconnectPrompt"), isPresented: $confirmDisconnect, titleVisibility: .visible) {
+                    Button(L10n.text("account.disconnect"), role: .destructive) { store.disconnect() }
                 } message: {
-                    Text("La sessione viene rimossa da questo dispositivo; il token non viene revocato sul server.")
+                    Text(L10n.text("account.disconnectHint"))
                 }
         }
         .environment(navigation)
@@ -163,15 +163,15 @@ struct TimelineView: View {
                 store.publications.register(result)
                 if result.wasDeferred {
                     publicationMessage = result.monitorID == nil
-                        ? "Invio ricevuto, ma lo stato non è leggibile. Controlla la timeline prima di creare un altro post."
-                        : "File ricevuti. Il post verrà pubblicato dopo l’elaborazione del video."
+                        ? L10n.text("composer.unreadable")
+                        : L10n.text("composer.processing")
                 } else if let original = composer.quotedPost,
                           result.post?.quotedPost?.id.lowercased() != original.id.lowercased() {
-                    publicationMessage = "Post pubblicato. L’istanza non ha confermato la citazione. Controlla il post."
+                    publicationMessage = L10n.text("composer.checkQuote")
                 } else {
                     publicationMessage = result.post == nil
-                        ? "Post pubblicato. La risposta non è leggibile: controlla la timeline."
-                        : "Post pubblicato."
+                        ? L10n.text("composer.checkTimeline")
+                        : L10n.text("post.published")
                 }
                 composer.reset()
                 returnToTimeline()
@@ -182,7 +182,7 @@ struct TimelineView: View {
                 HStack {
                     Label(message, systemImage: "checkmark.circle.fill")
                     Spacer()
-                    Button("Chiudi", systemImage: "xmark") { publicationMessage = nil }
+                    Button(L10n.text("action.close"), systemImage: "xmark") { publicationMessage = nil }
                         .labelStyle(.iconOnly)
                 }
                 .font(.subheadline).padding().background(.regularMaterial)
@@ -203,7 +203,7 @@ struct TimelineView: View {
             }
         }) {
             if store.requiresReauthentication {
-                Text("Sessione scaduta. Usa Accedi di nuovo nel menu account per ricollegare l’istanza.")
+                Text(L10n.text("auth.expiredHint"))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             PostPublicationsView { feedRevision = UUID() }
@@ -249,7 +249,7 @@ struct TimelineView: View {
         .frame(maxWidth: .infinity)
         .background(.background)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Sorgente dei post")
+        .accessibilityLabel(L10n.text("home.source"))
     }
 
     private func recheckNotifications() {
@@ -283,31 +283,31 @@ struct TimelineView: View {
     private func accountMenu(avatar: Image?, @ViewBuilder refreshButton: () -> some View) -> some View {
         Menu {
             Button { navigation.path.append(.myProfile) } label: {
-                Label { Text("Il mio profilo") } icon: { profileIcon(avatar) }
+                Label { Text(L10n.text("profile.mine")) } icon: { profileIcon(avatar) }
             }
-            Button("Messaggi", systemImage: "envelope") { navigation.path.append(.messages) }
-            Button("Cerca", systemImage: "magnifyingglass") { presentSearch(autofocus: true) }
+            Button(L10n.text("messages.title"), systemImage: "envelope") { navigation.path.append(.messages) }
+            Button(L10n.text("search.action"), systemImage: "magnifyingglass") { presentSearch(autofocus: true) }
                 .accessibilityIdentifier("profile-search-button")
-            Button("Hashtag", systemImage: "number") { navigation.path.append(.hashtags) }
-            Button("Collezioni", systemImage: "bookmark") { navigation.path.append(.myCollections) }
+            Button(L10n.text("tags.title"), systemImage: "number") { navigation.path.append(.hashtags) }
+            Button(L10n.text("collections.title"), systemImage: "bookmark") { navigation.path.append(.myCollections) }
             refreshButton()
             if store.identityError != nil {
-                Button("Ricarica account", systemImage: "arrow.clockwise") { Task { await store.loadCurrentPerson() } }
+                Button(L10n.text("account.reload"), systemImage: "arrow.clockwise") { Task { await store.loadCurrentPerson() } }
             }
             if store.instanceMetadataError != nil {
-                Button("Ricarica nome istanza", systemImage: "arrow.clockwise") {
+                Button(L10n.text("home.reloadName"), systemImage: "arrow.clockwise") {
                     Task { await store.loadInstanceMetadata() }
                 }
             }
             Divider()
-            Button(store.requiresReauthentication ? "Accedi di nuovo" : "Scollega istanza", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmDisconnect = true }
+            Button(store.requiresReauthentication ? L10n.text("auth.reconnect") : L10n.text("account.disconnectInstance"), systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmDisconnect = true }
         } label: {
             (avatar ?? Image(systemName: "person.crop.circle.fill"))
                 .resizable().scaledToFill()
                 .frame(width: 28, height: 28).clipShape(Circle())
         }
-        .accessibilityLabel("Menu account")
-        .help("Menu account")
+        .accessibilityLabel(L10n.text("account.menu"))
+        .help(L10n.text("account.menu"))
         #if os(macOS)
         .popover(isPresented: Binding(get: { isSearchPresented }, set: { presented in
             if !presented { closeSearch() }
@@ -379,7 +379,7 @@ struct TimelineView: View {
 
     private func composeQuote(_ post: Post, replacingDraft: Bool = false) {
         guard let current = store.management.currentQuotablePost(post) else {
-            publicationMessage = "Il post non è più disponibile per la citazione."
+            publicationMessage = L10n.text("quote.unavailable")
             return
         }
         if replacingDraft { composer.reset() }
@@ -415,7 +415,7 @@ struct PostRow: View {
         VStack(alignment: .leading, spacing: 14) {
             if let announce = post.postAnnounce {
                 Button { navigation.path.append(.person(announce.announceAuthor.personId)) } label: {
-                    Label("Rilanciato da \(announce.announceAuthor.personName)", systemImage: "arrow.2.squarepath")
+                    Label(L10n.text("post.boostedBy", announce.announceAuthor.personName), systemImage: "arrow.2.squarepath")
                         .font(.caption).foregroundStyle(.secondary)
                 }.buttonStyle(.plain).disabled(announce.announceAuthor.isDeleted)
             }
@@ -434,10 +434,10 @@ struct PostRow: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(post.postAuthor.personName)
                     .accessibilityValue(post.postAuthor.handle)
-                    .accessibilityHint(post.postAuthor.isDeleted ? "" : "Apre il profilo dell’autore")
+                    .accessibilityHint(post.postAuthor.isDeleted ? "" : L10n.text("profile.opensAuthor"))
                     .disabled(post.postAuthor.isDeleted)
                     VStack(alignment: .leading, spacing: 3) {
-                        if post.postEditedAt != nil { Text("Modificato") }
+                        if post.postEditedAt != nil { Text(L10n.text("post.edited")) }
                         if let date = post.publishedDate { PostDateText(date: date) }
                     }
                     .font(.caption).foregroundStyle(.secondary)
@@ -445,13 +445,13 @@ struct PostRow: View {
                 }
                 if post.isOwned(by: store.currentPersonID) {
                     Menu {
-                        Button("Modifica", systemImage: "pencil") {
+                        Button(L10n.text("action.edit"), systemImage: "pencil") {
                             guard let userID = store.currentPersonID else { return }
                             activeEditor = PostEditor(postID: post.id, currentPersonID: userID, api: store.api)
                         }.disabled(!post.supportsBasicEditing)
-                        Button("Elimina post", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                        Button(L10n.text("post.delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
                     } label: { Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
-                    .accessibilityLabel("Azioni sul tuo post")
+                    .accessibilityLabel(L10n.text("post.actions"))
                     .disabled(store.management.pending.contains(post.id))
                 }
             }
@@ -462,9 +462,9 @@ struct PostRow: View {
                         Image(systemName: "eye.slash").font(.title2)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(post.postCWText.flatMap { $0.isEmpty ? nil : $0 } ?? "Avviso sul contenuto")
+                            Text(post.postCWText.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.text("warning.title"))
                                 .font(.subheadline.bold())
-                            Text("Clicca per visualizzare comunque")
+                            Text(L10n.text("warning.reveal"))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         .fixedSize(horizontal: false, vertical: true)
@@ -477,16 +477,16 @@ struct PostRow: View {
                     .contentShape(RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Avviso sul contenuto: \(post.postCWText.flatMap { $0.isEmpty ? nil : $0 } ?? "Contenuto nascosto")")
-                .accessibilityHint("Mostra il testo e gli allegati del post")
+                .accessibilityLabel(L10n.text("warning.description", post.postCWText.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.text("warning.hidden")))
+                .accessibilityHint(L10n.text("warning.hint"))
             } else if post.postCW {
-                Button("Nascondi contenuto", systemImage: "eye.slash") { revealed = false }
+                Button(L10n.text("warning.hide"), systemImage: "eye.slash") { revealed = false }
                     .font(.caption).buttonStyle(.borderless)
                     .frame(minHeight: 44)
             }
             if !post.postCW || revealed { postBody }
             if let error = store.management.errors[post.id] { Text(error).font(.footnote).foregroundStyle(.red) }
-            if store.management.pending.contains(post.id) { ProgressView("Aggiornamento post…") }
+            if store.management.pending.contains(post.id) { ProgressView(L10n.text("post.refreshing")) }
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 14)
@@ -508,13 +508,13 @@ struct PostRow: View {
         }
         .sheet(isPresented: $showCollections) { CollectionPicker(item: .post(post.id.lowercased())) }
         .imageViewer(selection: $activeImage)
-        .confirmationDialog("Eliminare questo post?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Elimina post", role: .destructive) {
+        .confirmationDialog(L10n.text("post.deletePrompt"), isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(L10n.text("post.delete"), role: .destructive) {
                 Task {
                     _ = await store.management.delete(post: post, currentPersonID: store.currentPersonID) { try await store.authorizedCredentials() }
                 }
             }
-        } message: { Text("Il post verrà eliminato. L’operazione non può essere annullata.") }
+        } message: { Text(L10n.text("post.deleteHint")) }
     }
 
     private var postBody: some View {
@@ -525,7 +525,7 @@ struct PostRow: View {
             if !post.postContent.isEmpty { MarkdownPostView(post.postContent, baseURL: post.postUri, emojis: post.postCustomEmojis) }
             PostAttachmentsView(attachments: post.postAttachments ?? [], selection: $activeImage)
             if let source = post.postSourceUri, let url = safeImageURL(URL(string: source)) {
-                Link("Apri la fonte", destination: url).font(.subheadline)
+                Link(L10n.text("post.source"), destination: url).font(.subheadline)
             }
             if let location = post.postAttributes.postLocation, !location.displayName.isEmpty {
                 Label(location.displayName, systemImage: "mappin.and.ellipse")
@@ -534,16 +534,16 @@ struct PostRow: View {
             if let original = post.quotedPost, let current = store.management.currentQuotablePost(original) {
                 Button { navigation.path.append(.post(current.id)) } label: {
                     VStack(alignment: .leading, spacing: 6) {
-                        Label("Post citato", systemImage: "quote.bubble")
+                        Label(L10n.text("quote.title"), systemImage: "quote.bubble")
                             .font(.caption.weight(.medium)).foregroundStyle(.secondary)
                         QuotedPostCard(post: current, interactive: true)
                     }
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Apri il post citato")
+                .accessibilityHint(L10n.text("quote.open"))
             }
             if !opensDetails, let generator = post.postGenerator?.label {
-                Text("Pubblicato tramite \(generator)")
+                Text(L10n.text("post.generator", generator))
                     .font(.caption.italic())
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.trailing)
@@ -553,7 +553,7 @@ struct PostRow: View {
             if store.comments.unknownCounts.contains(post.id.lowercased()) {
                 VStack(alignment: .leading, spacing: 6) {
                     if let message = store.comments.countErrors[post.id.lowercased()] { Text(message).font(.footnote) }
-                    Button("Aggiorna contatore commenti") {
+                    Button(L10n.text("comments.refreshCount")) {
                         Task { await store.comments.refreshCount(postID: post.id) { try await store.authorizedCredentials() } }
                     }.disabled(store.comments.countPending.contains(post.id.lowercased()))
                 }
@@ -562,7 +562,7 @@ struct PostRow: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(message).font(.footnote).foregroundStyle(.red)
                     if store.announces.needsRefresh.contains(post.id) {
-                        Button("Aggiorna rilancio") {
+                        Button(L10n.text("post.refreshBoost")) {
                             Task { await store.announces.refresh(post: post) { try await store.authorizedCredentials() } }
                         }.disabled(store.announces.pending.contains(post.id) || store.management.pending.contains(post.id))
                     }
@@ -572,7 +572,7 @@ struct PostRow: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(message).font(.footnote).foregroundStyle(.red)
                     if store.likes.needsRefresh.contains(post.id) {
-                        Button("Aggiorna Mi piace") {
+                        Button(L10n.text("post.refreshLike")) {
                             Task { await store.likes.refresh(post: post) { try await store.authorizedCredentials() } }
                         }.disabled(store.likes.pending.contains(post.id) || store.management.pending.contains(post.id))
                     }
@@ -613,8 +613,8 @@ struct PostRow: View {
         .buttonStyle(.plain)
         .foregroundStyle(likes.liked ? Color.indigo : Color.secondary)
         .disabled(store.likes.pending.contains(post.id) || store.management.pending.contains(post.id))
-        .accessibilityLabel(likes.liked ? "Togli Mi piace" : "Metti Mi piace")
-        .accessibilityValue(likes.count.map { "\($0) Mi piace" } ?? "Contatore da aggiornare")
+        .accessibilityLabel(likes.liked ? L10n.text("post.unlike") : L10n.text("post.like"))
+        .accessibilityValue(likes.count.map { L10n.count("post.likes", $0) } ?? L10n.text("post.staleCount"))
 
         if opensDetails {
             Button { navigation.path.append(.post(post.id)) } label: {
@@ -623,24 +623,24 @@ struct PostRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Apri dettaglio del post")
-            .accessibilityValue(comments.map { "\($0) commenti" } ?? "Contatore commenti da aggiornare")
+            .accessibilityLabel(L10n.text("post.openDetail"))
+            .accessibilityValue(comments.map { L10n.count("post.comments", $0) } ?? L10n.text("comments.staleCount"))
         } else {
             Label(comments.map(String.init) ?? "—", systemImage: "bubble")
-                .accessibilityLabel(comments.map { "\($0) commenti" } ?? "Contatore commenti da aggiornare")
+                .accessibilityLabel(comments.map { L10n.count("post.comments", $0) } ?? L10n.text("comments.staleCount"))
         }
 
         Menu {
-            Button(announces.announced ? "Annulla rilancio" : "Rilancia", systemImage: "arrow.2.squarepath") {
+            Button(announces.announced ? L10n.text("post.undoBoost") : L10n.text("post.boost"), systemImage: "arrow.2.squarepath") {
                 Task { await store.announces.toggle(post: post) { try await store.authorizedCredentials() } }
             }
             .disabled(!store.announces.canToggle(post: post) || store.announces.pending.contains(post.id) || store.management.pending.contains(post.id))
             if post.canQuote {
-                Button("Cita post", systemImage: "quote.bubble") { navigation.quoteRequest = post }
+                Button(L10n.text("quote.action"), systemImage: "quote.bubble") { navigation.quoteRequest = post }
                     .disabled(store.management.pending.contains(post.id))
             }
             if post.postVisibility != "direct", UUID(uuidString: post.id) != nil, !store.conversations.messagingUnavailable {
-                Button("Invia in privato", systemImage: "envelope") { showPrivateShare = true }
+                Button(L10n.text("share.private"), systemImage: "envelope") { showPrivateShare = true }
             }
         } label: {
             HStack(spacing: 6) {
@@ -657,8 +657,8 @@ struct PostRow: View {
         #endif
         .menuIndicator(.hidden)
         .foregroundStyle(announces.announced ? Color.indigo : Color.secondary)
-        .accessibilityLabel("Condividi post")
-        .accessibilityValue(announces.count.map { "\($0) condivisioni" } ?? "Contatore da aggiornare")
+        .accessibilityLabel(L10n.text("post.share"))
+        .accessibilityValue(announces.count.map { L10n.count("post.shares", $0) } ?? L10n.text("post.staleCount"))
 
         if post.postVisibility != "direct" {
             let saved = store.collectionMembership.bookmark(for: post)
@@ -670,8 +670,8 @@ struct PostRow: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(saved == true ? Color.indigo : Color.secondary)
-            .accessibilityLabel("Salva in collezione")
-            .accessibilityValue(saved.map { $0 ? "Salvato" : "Da salvare" } ?? "Stato del salvataggio non disponibile")
+            .accessibilityLabel(L10n.text("collections.save"))
+            .accessibilityValue(saved.map { $0 ? L10n.text("bookmark.saved") : L10n.text("bookmark.unsaved") } ?? L10n.text("bookmark.unavailable"))
         }
     }
 }

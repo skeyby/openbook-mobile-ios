@@ -33,13 +33,13 @@ public struct NewComment: Encodable, Sendable {
     public let commentParentId: String?
     public init(content: String, parentID: String? = nil) throws {
         try Self.validate(content)
-        if let parentID, UUID(uuidString: parentID) == nil { throw OpenBookError.message("Identificativo del commento padre non valido.") }
+        if let parentID, UUID(uuidString: parentID) == nil { throw OpenBookError.message(L10n.text("comment.invalidParent")) }
         commentContent = content
         commentParentId = parentID?.lowercased()
     }
     static func validate(_ content: String) throws {
         guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw OpenBookError.message("Scrivi il testo del commento.")
+            throw OpenBookError.message(L10n.text("comment.required"))
         }
     }
 }
@@ -64,7 +64,7 @@ public enum CommentCreationError: LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .uncertain(let detail):
-            "Pubblicazione non confermata. Il commento potrebbe essere già stato creato: controlla i commenti prima di riprovare. \(detail)"
+            L10n.text("comment.uncertain", detail)
         }
     }
 }

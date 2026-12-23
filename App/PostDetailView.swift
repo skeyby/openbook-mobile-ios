@@ -41,14 +41,14 @@ struct PostDetailView: View {
                             Section {
                                 if commentsAllowed { commentContent }
                                 else {
-                                    Button("Mostra i commenti di questo contenuto") { revealedComments = true }
-                                    Text("I commenti possono riferirsi al contenuto protetto dall’avviso.").font(.footnote).foregroundStyle(.secondary)
+                                    Button(L10n.text("comments.show")) { revealedComments = true }
+                                    Text(L10n.text("comments.warning")).font(.footnote).foregroundStyle(.secondary)
                                 }
                             } header: {
                                 commentHeader
                             } footer: {
                                 if commentsAllowed && comments.hasLoaded {
-                                    Text("Le conversazioni remote possono essere incomplete.").font(.caption)
+                                    Text(L10n.text("comments.remoteHint")).font(.caption)
                                 }
                             }
                         }
@@ -67,25 +67,25 @@ struct PostDetailView: View {
                         }
                     }
                 } else {
-                    ContentUnavailableView("Post eliminato", systemImage: "trash", description: Text("Questo post è stato eliminato. Puoi tornare alla timeline."))
+                    ContentUnavailableView(L10n.text("post.deleted"), systemImage: "trash", description: Text(L10n.text("post.deletedHint")))
                 }
             } else if detail.isLoading {
-                ProgressView("Caricamento post…")
+                ProgressView(L10n.text("post.loading"))
             } else {
                 ContentUnavailableView {
-                    Label("Post non disponibile", systemImage: "text.bubble")
-                } description: { Text(detail.errorMessage ?? "Impossibile caricare il post.") } actions: {
-                    Button("Riprova") { Task { await load() } }
+                    Label(L10n.text("post.unavailable"), systemImage: "text.bubble")
+                } description: { Text(detail.errorMessage ?? L10n.text("post.loadFailed")) } actions: {
+                    Button(L10n.text("action.retry")) { Task { await load() } }
                 }
             }
         }
-        .navigationTitle("Post")
+        .navigationTitle(L10n.text("post.title"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .modifier(BackNavigation())
         .toolbar {
-            Button("Aggiorna post", systemImage: "arrow.clockwise") { Task { await load() } }
+            Button(L10n.text("post.refresh"), systemImage: "arrow.clockwise") { Task { await load() } }
                 .disabled(detail.isLoading || comments.isLoading || store.management.deleted.contains(detail.postID))
         }
         .task { if detail.post == nil { await load() } }
@@ -97,7 +97,7 @@ struct PostDetailView: View {
         .sheet(isPresented: $showEditor) {
             if let editor {
                 CommentEditorView(editor: editor, allowsSaving: comments.canWrite, saved: {
-                    notice = editor.isEditing ? "Commento modificato." : "Commento pubblicato."
+                    notice = editor.isEditing ? L10n.text("comment.edited") : L10n.text("comment.published")
                     showEditor = false; self.editor = nil
                     requestCommentRefresh()
                     Task { await store.comments.refreshCount(postID: detail.postID) { try await store.authorizedCredentials() } }
@@ -105,49 +105,49 @@ struct PostDetailView: View {
                     showEditor = false; self.editor = nil
                 }, checkComments: {
                     showEditor = false
-                    notice = "Controlla se il commento è presente. La bozza resta disponibile con Riprendi bozza."
+                    notice = L10n.text("comment.verify")
                     Task { await load() }
                 })
             }
         }
-        .confirmationDialog("Hai già una bozza. Vuoi scartarla?", isPresented: $confirmSwitch, titleVisibility: .visible) {
-            Button("Scarta e continua", role: .destructive) {
+        .confirmationDialog(L10n.text("draft.existing"), isPresented: $confirmSwitch, titleVisibility: .visible) {
+            Button(L10n.text("draft.discardContinue"), role: .destructive) {
                 if let pendingMode { openEditor(pendingMode) }
                 pendingMode = nil
             }
-            Button("Riprendi bozza") { pendingMode = nil; showEditor = true }
-            Button("Annulla", role: .cancel) { pendingMode = nil }
+            Button(L10n.text("draft.resume")) { pendingMode = nil; showEditor = true }
+            Button(L10n.text("action.cancel"), role: .cancel) { pendingMode = nil }
         }
-        .confirmationDialog("Eliminare questo commento?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+        .confirmationDialog(L10n.text("comment.deletePrompt"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
             if let deleting {
-                Button("Elimina commento", role: .destructive) { Task { await delete(deleting) } }
+                Button(L10n.text("comment.delete"), role: .destructive) { Task { await delete(deleting) } }
             }
-        } message: { Text("Il commento verrà eliminato. Le sue risposte pubblicate resteranno disponibili.") }
+        } message: { Text(L10n.text("comment.deleteHint")) }
     }
 
     private var commentHeader: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("Commenti").font(.headline).foregroundStyle(.primary)
+                Text(L10n.text("comments.title")).font(.headline).foregroundStyle(.primary)
                 Spacer(minLength: 8)
                 if commentsAllowed && comments.canWrite {
-                    Button("Commenta", systemImage: "square.and.pencil") {
+                    Button(L10n.text("comment.action"), systemImage: "square.and.pencil") {
                         requestEditor(.create(parentID: nil, parentName: nil))
                     }
                     .font(.subheadline).buttonStyle(.borderless)
                     .frame(minHeight: 44)
-                    .accessibilityLabel("Scrivi un commento")
+                    .accessibilityLabel(L10n.text("comment.write"))
                     .disabled(currentPost?.postVisibility == "direct")
                 }
             }
             if commentsAllowed && comments.canWrite {
                 if editor != nil {
-                    Button("Riprendi bozza") { showEditor = true }
+                    Button(L10n.text("draft.resume")) { showEditor = true }
                         .font(.subheadline).buttonStyle(.borderless)
                 }
                 if let notice { Text(notice).font(.caption).foregroundStyle(.secondary) }
                 if currentPost?.postVisibility == "direct" {
-                    Text("Non è possibile aggiungere commenti a un post diretto.").font(.caption)
+                    Text(L10n.text("comment.direct")).font(.caption)
                 }
             }
         }
@@ -169,7 +169,7 @@ struct PostDetailView: View {
         if let message = comments.unavailableMessage {
             VStack(alignment: .leading, spacing: 8) {
                 Label(message, systemImage: "bubble.left").foregroundStyle(.secondary)
-                Button("Verifica di nuovo") { Task { await loadComments(reset: true) } }
+                Button(L10n.text("action.recheck")) { Task { await loadComments(reset: true) } }
                     .disabled(comments.isLoading)
             }.padding(.vertical, 8)
         }
@@ -179,27 +179,27 @@ struct PostDetailView: View {
         }
         if let deletionError {
             Text(deletionError).font(.footnote).foregroundStyle(.red)
-            Button("Ricarica commenti") { Task { await loadComments(reset: true) } }
+            Button(L10n.text("comments.reload")) { Task { await loadComments(reset: true) } }
         }
         if let message = comments.errorMessage {
             Text(message).foregroundStyle(.red)
-            Button(comments.needsRestart || !comments.hasLoaded ? "Ricarica dall’inizio" : "Riprova") {
+            Button(comments.needsRestart || !comments.hasLoaded ? L10n.text("action.restart") : L10n.text("action.retry")) {
                 Task { await loadComments(reset: comments.needsRestart || !comments.hasLoaded, retry: true) }
             }
             if comments.hasLoaded && !comments.needsRestart {
-                Button("Ricarica dall’inizio") { Task { await loadComments(reset: true) } }
+                Button(L10n.text("action.restart")) { Task { await loadComments(reset: true) } }
             }
         } else if comments.hasLoaded && visibleComments.isEmpty && targetComment == nil && !comments.hasNext {
-            Text("Nessun commento disponibile su questa istanza.").foregroundStyle(.secondary)
+            Text(L10n.text("comments.empty")).foregroundStyle(.secondary)
         }
         if comments.hasNext && comments.errorMessage == nil {
-            ProgressView("Altri commenti…").frame(maxWidth: .infinity)
+            ProgressView(L10n.text("comments.more")).frame(maxWidth: .infinity)
                 .task(id: comments.nextPage) { await loadComments(reset: false) }
-        } else if comments.isLoading { ProgressView("Caricamento commenti…") }
+        } else if comments.isLoading { ProgressView(L10n.text("comments.loading")) }
     }
 
     private func focusLabel(for comment: Comment) -> some View {
-        Label("Commento della notifica", systemImage: "bell")
+        Label(L10n.text("notifications.comment"), systemImage: "bell")
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.tint)
             .id("notification-comment-\(comment.id.lowercased())")
@@ -239,12 +239,12 @@ struct PostDetailView: View {
         deleting = nil
         do {
             try await store.comments.delete(comment, currentPersonID: store.currentPersonID) { try await store.authorizedCredentials() }
-            notice = "Commento eliminato."
+            notice = L10n.text("comment.deleted")
             requestCommentRefresh()
             await store.comments.refreshCount(postID: detail.postID) { try await store.authorizedCredentials() }
         } catch {
             deletionBlocked = true
-            deletionError = "Cancellazione non confermata. \(error.localizedDescription) Ricarica i commenti prima di riprovare."
+            deletionError = L10n.text("comment.deleteUncertain", error.localizedDescription)
         }
     }
     private func loadComments(reset: Bool, retry: Bool = false) async {
@@ -300,7 +300,7 @@ struct PostDetailView: View {
         } catch {
             guard session == store.sessionRevision, !Task.isCancelled else { return }
             if case OpenBookError.http(let status, _) = error, [401, 403, 404].contains(status) { focusedComment = nil }
-            focusMessage = "Commento della notifica non disponibile. \(error.localizedDescription)"
+            focusMessage = L10n.text("notifications.commentUnavailable", error.localizedDescription)
         }
     }
 }

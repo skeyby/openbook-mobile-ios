@@ -45,10 +45,10 @@ public enum PostSource: Hashable, Sendable {
 
     func validate() throws {
         if case .person(let id) = self, UUID(uuidString: id) == nil {
-            throw OpenBookError.message("Identificativo della persona non valido.")
+            throw OpenBookError.message(L10n.text("profile.invalidID"))
         }
         if case .collection(let id) = self, UUID(uuidString: id) == nil {
-            throw OpenBookError.message("Identificativo della collezione non valido.")
+            throw OpenBookError.message(L10n.text("collection.invalidID"))
         }
     }
 }
@@ -88,18 +88,18 @@ public final class PostFeed {
             if case OpenBookError.http(let status, _) = error {
                 if [401, 403, 404].contains(status) { timeline.clear(); needsRestart = false }
                 if case .feed = source, status == 503 {
-                    errorMessage = "Il feed è temporaneamente indisponibile."
+                    errorMessage = L10n.text("feed.unavailable")
                     return nil
                 }
                 if source.isCollectionOrHashtag, status == 422, !reset {
                     needsRestart = true
-                    errorMessage = "Il riferimento per continuare non è più disponibile. Ricarica dall’inizio."
+                    errorMessage = L10n.text("feed.expired")
                     return nil
                 }
                 if case .hashtag(let tag) = source, [404, 405, 410, 501].contains(status) {
                     timeline.clear()
                     hashtagNotFound = status == 404
-                    errorMessage = "Il feed di \(tag.title) non è disponibile su questa istanza."
+                    errorMessage = L10n.text("tags.noFeed", tag.title)
                     return nil
                 }
             }

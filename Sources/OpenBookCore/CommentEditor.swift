@@ -36,7 +36,7 @@ public final class CommentEditor {
             try Task.checkCancellation()
             let fresh = try await api.comment(postID: postID, id: id, credentials: credentials)
             try Task.checkCancellation()
-            guard fresh.isOwned(by: currentPersonID) else { throw OpenBookError.message("Puoi modificare soltanto i tuoi commenti.") }
+            guard fresh.isOwned(by: currentPersonID) else { throw OpenBookError.message(L10n.text("comment.ownerOnly")) }
             original = fresh; content = fresh.commentContent; requiresReload = false
         } catch {
             requiresReload = true
@@ -65,7 +65,7 @@ public final class CommentEditor {
             uncertain = error is CommentCreationError
             if isEditing { requiresReload = true }
             errorMessage = isEditing
-                ? "Salvataggio non confermato. \(error.localizedDescription) Rileggi il commento prima di riprovare."
+                ? L10n.text("comment.saveFailed", error.localizedDescription)
                 : error.localizedDescription
             return false
         }

@@ -49,7 +49,7 @@ public struct APIClient: Sendable {
 
     public func searchProfiles(query: String, credentials: Credentials) async throws -> [PersonReference] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { throw OpenBookError.message("Inserisci un nome, un nome utente o un handle.") }
+        guard !term.isEmpty else { throw OpenBookError.message(L10n.text("search.personRequired")) }
         let parameters = [URLQueryItem(name: "q", value: term), .init(name: "type", value: "profile")]
         let (result, _): (ProfileSearchResponse, HTTPURLResponse) = try await decode(
             authorizedRequest(path: "/rest/v1/search", query: parameters, credentials: credentials))
@@ -58,7 +58,7 @@ public struct APIClient: Sendable {
 
     public func search(query: String, credentials: Credentials) async throws -> DiscoveryResults {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { throw OpenBookError.message("Inserisci un termine di ricerca.") }
+        guard !term.isEmpty else { throw OpenBookError.message(L10n.text("search.required")) }
         let query = [URLQueryItem(name: "q", value: term)]
         let hashtagsOnly = term.hasPrefix("#")
         var parameters = query
@@ -78,14 +78,14 @@ public struct APIClient: Sendable {
         // encodes the number sign in the path when constructing the request.
         let name = tag.name == "trending" ? tag.title : tag.name
         let result: Hashtag = try await decode(authorizedRequest(path: "/rest/v1/hashtags/\(name)", credentials: credentials)).0
-        guard result.tag == tag else { throw OpenBookError.message("L’hashtag ricevuto non corrisponde a quello richiesto.") }
+        guard result.tag == tag else { throw OpenBookError.message(L10n.text("tags.mismatch")) }
         return result
     }
 
     public func hashtagFollow(_ tag: PostHashtag, credentials: Credentials) async throws -> HashtagFollowStatus {
         let result: Follow = try await decode(authorizedRequest(path: "/rest/v1/hashtags/\(tag.name)/follow", credentials: credentials)).0
         guard let status = HashtagFollowStatus(rawValue: result.followStatus) else {
-            throw OpenBookError.message("Stato del seguito dell’hashtag non riconosciuto.")
+            throw OpenBookError.message(L10n.text("tags.unknownStatus"))
         }
         return status
     }
@@ -97,11 +97,11 @@ public struct APIClient: Sendable {
         if following {
             guard [200, 201].contains(reply.statusCode),
                   try JSONDecoder().decode(Follow.self, from: data).status == .accepted else {
-                throw OpenBookError.message("Risposta inattesa al seguito dell’hashtag.")
+                throw OpenBookError.message(L10n.text("tags.followFailed"))
             }
             return .accepted
         }
-        guard reply.statusCode == 204 else { throw OpenBookError.message("Risposta inattesa all’annullamento del seguito.") }
+        guard reply.statusCode == 204 else { throw OpenBookError.message(L10n.text("tags.unfollowFailed")) }
         return .none
     }
 
@@ -119,13 +119,13 @@ public struct APIClient: Sendable {
         }
         let (items, reply): ([Hashtag], HTTPURLResponse) = try await decode(request)
         guard items.allSatisfy({ $0.followStatus == .accepted }) else {
-            throw OpenBookError.message("La risposta contiene hashtag non seguiti.")
+            throw OpenBookError.message(L10n.text("tags.unexpected"))
         }
         let next = try items.isEmpty ? nil : nextLink(reply, relativeTo: request.url)
         if let next {
             let after = try validateHashtagPage(next, instance: credentials.instance)
             guard after == items.last?.id else {
-                throw OpenBookError.message("Il riferimento della pagina successiva non corrisponde all’ultimo hashtag.")
+                throw OpenBookError.message(L10n.text("tags.badCursor"))
             }
         }
         return CollectionPage(items: items, next: next)
@@ -144,7 +144,7 @@ public struct APIClient: Sendable {
               (query["sort"] ?? "hashtagName") == "hashtagName", (query["direction"] ?? "asc") == "asc",
               query["limit"].map({ Int($0).map { (1...100).contains($0) } ?? false }) ?? true,
               let after = query["after"], PostHashtag(after)?.name == after else {
-            throw OpenBookError.message("La pagina successiva non appartiene alla lista degli hashtag seguiti. Ricarica dall’inizio.")
+            throw OpenBookError.message(L10n.text("tags.wrongPage"))
         }
         return after
     }
@@ -180,7 +180,7 @@ public struct APIClient: Sendable {
                 let parameters = ns.substring(with: match.range(at: 2))
                 guard parameters.range(of: #"rel\s*=\s*(?:"next"|next)(?:\s|;|,|$)"#, options: .regularExpression) != nil else { continue }
                 guard let url = URL(string: ns.substring(with: match.range(at: 1)), relativeTo: base)?.absoluteURL else {
-                    throw OpenBookError.message("Il link della pagina successiva non è valido.")
+                    throw OpenBookError.message(L10n.text("page.badLink"))
                 }
                 return url
             }
@@ -216,7 +216,7 @@ public struct APIClient: Sendable {
             return
         }
         guard valid else {
-            throw OpenBookError.message("La pagina successiva non appartiene alla sorgente selezionata. Aggiorna il feed.")
+            throw OpenBookError.message(L10n.text("page.wrongSource"))
         }
     }
 
@@ -229,7 +229,7 @@ public struct APIClient: Sendable {
         }
         let (comments, response): ([Comment], HTTPURLResponse) = try await decode(request)
         guard comments.allSatisfy({ $0.commentPostId.lowercased() == postID.lowercased() }) else {
-            throw OpenBookError.message("La risposta contiene commenti di un altro post.")
+            throw OpenBookError.message(L10n.text("comments.mismatch"))
         }
         var next: URL?
         if !comments.isEmpty, let header = response.value(forHTTPHeaderField: "Link") {
@@ -239,7 +239,7 @@ public struct APIClient: Sendable {
                 let parameters = ns.substring(with: match.range(at: 2))
                 guard parameters.range(of: #"rel\s*=\s*(?:"next"|next)(?:\s|;|,|$)"#, options: .regularExpression) != nil else { continue }
                 guard let url = URL(string: ns.substring(with: match.range(at: 1)), relativeTo: request.url)?.absoluteURL else {
-                    throw OpenBookError.message("Il link della pagina successiva non è valido.")
+                    throw OpenBookError.message(L10n.text("page.badLink"))
                 }
                 try validateCommentPage(url, postID: postID, instance: credentials.instance)
                 next = url; break
@@ -261,7 +261,7 @@ public struct APIClient: Sendable {
               query["after"].flatMap(UUID.init(uuidString:)) != nil,
               (query["sort"] ?? "commentPublishedAt") == "commentPublishedAt", (query["direction"] ?? "asc") == "asc",
               query["limit"].map({ Int($0).map { (1...100).contains($0) } ?? false }) ?? true else {
-            throw OpenBookError.message("La pagina successiva non appartiene ai commenti di questo post. Ricarica dall’inizio.")
+            throw OpenBookError.message(L10n.text("comments.wrongPage"))
         }
     }
 
@@ -278,7 +278,7 @@ public struct APIClient: Sendable {
         request.httpBody = try JSONEncoder().encode(draft)
         do {
             let (data, response) = try await response(request)
-            guard response.statusCode == 201 else { throw CommentCreationError.uncertain("Risposta inattesa dal server.") }
+            guard response.statusCode == 201 else { throw CommentCreationError.uncertain(L10n.text("server.unexpected")) }
             let comment = try? JSONDecoder().decode(Comment.self, from: data)
             return CommentCreation(comment: comment.flatMap { $0.commentPostId.lowercased() == postID.lowercased() ? $0 : nil })
         } catch let error as OpenBookError {
@@ -294,7 +294,7 @@ public struct APIClient: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(patch)
         let (data, response) = try await response(request)
-        guard response.statusCode == 200 else { throw OpenBookError.message("Salvataggio non confermato. Rileggi il commento prima di riprovare.") }
+        guard response.statusCode == 200 else { throw OpenBookError.message(L10n.text("comment.saveUncertain")) }
         let comment = try JSONDecoder().decode(Comment.self, from: data)
         try validateComment(comment, postID: postID, id: id)
         return comment
@@ -304,12 +304,12 @@ public struct APIClient: Sendable {
         var request = try commentRequest(postID: postID, id: id, credentials: credentials)
         request.httpMethod = "DELETE"
         let (_, response) = try await response(request)
-        guard response.statusCode == 204 else { throw OpenBookError.message("Cancellazione non confermata. Ricarica i commenti prima di riprovare.") }
+        guard response.statusCode == 204 else { throw OpenBookError.message(L10n.text("comments.deleteUncertain")) }
     }
 
     private func commentRequest(postID: String, id: String? = nil, query: [URLQueryItem] = [], credentials: Credentials) throws -> URLRequest {
         guard UUID(uuidString: postID) != nil, id.map({ UUID(uuidString: $0) != nil }) ?? true else {
-            throw OpenBookError.message("Identificativo del post o del commento non valido.")
+            throw OpenBookError.message(L10n.text("comment.invalidID"))
         }
         let path = "/rest/v1/posts/\(postID.lowercased())/comments" + (id.map { "/\($0.lowercased())" } ?? "")
         return authorizedRequest(path: path, query: query, credentials: credentials)
@@ -317,7 +317,7 @@ public struct APIClient: Sendable {
 
     private func validateComment(_ comment: Comment, postID: String, id: String) throws {
         guard comment.commentPostId.lowercased() == postID.lowercased(), comment.id.lowercased() == id.lowercased() else {
-            throw OpenBookError.message("Il commento ricevuto non corrisponde a quello richiesto.")
+            throw OpenBookError.message(L10n.text("comment.mismatch"))
         }
     }
 
@@ -326,14 +326,14 @@ public struct APIClient: Sendable {
         request.httpMethod = "POST"
         let multipart: MultipartPost?
         if files.isEmpty {
-            guard draft.postAttachments == nil else { throw OpenBookError.message("Gli allegati richiedono i file nello stesso invio.") }
+            guard draft.postAttachments == nil else { throw OpenBookError.message(L10n.text("attachments.filesRequired")) }
             multipart = nil
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             let data = try JSONEncoder().encode(draft)
             try limits?.validate(requestBytes: Int64(data.count))
             request.httpBody = data
         } else {
-            guard let limits else { throw OpenBookError.message("Questa istanza non comunica i limiti di caricamento: gli allegati non sono disponibili.") }
+            guard let limits else { throw OpenBookError.message(L10n.text("attachments.noLimits")) }
             try limits.validate(files: files)
             let plannedBytes = try MultipartPost.bodyByteCount(draft: draft, files: files)
             try limits.validate(requestBytes: plannedBytes)
@@ -341,9 +341,9 @@ public struct APIClient: Sendable {
             let body = try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() })
             multipart = body
             let actualBytes = try body.url.resourceValues(forKeys: [.fileSizeKey]).fileSize
-            guard let actualBytes else { throw OpenBookError.message("Impossibile verificare la dimensione dell’invio.") }
+            guard let actualBytes else { throw OpenBookError.message(L10n.text("upload.sizeUnknown")) }
             guard Int64(actualBytes) == plannedBytes else {
-                throw OpenBookError.message("Un allegato è cambiato durante la preparazione. Selezionalo nuovamente prima di inviare.")
+                throw OpenBookError.message(L10n.text("attachment.changed"))
             }
             try limits.validate(requestBytes: Int64(actualBytes))
             request.setValue(body.contentType, forHTTPHeaderField: "Content-Type")
@@ -369,7 +369,7 @@ public struct APIClient: Sendable {
                 let id = consistent ? bodyID ?? locationID : nil
                 return PostCreation(post: nil, wasDeferred: true, deferredPublication: bodyID == id ? value : nil, monitorID: id)
             }
-            throw PostCreationError.uncertain("Risposta inattesa dal server.")
+            throw PostCreationError.uncertain(L10n.text("server.unexpected"))
         } catch let error as OpenBookError {
             if case .http(let status, _) = error, (400..<500).contains(status) { throw error }
             throw PostCreationError.uncertain(error.localizedDescription)
@@ -394,7 +394,7 @@ public struct APIClient: Sendable {
         let value: PostPublication = try await decode(publicationRequest(id: id, credentials: credentials)).0
         guard value.postPublicationId.lowercased() == id.lowercased(),
               value.postId == nil || UUID(uuidString: value.postId!) != nil else {
-            throw OpenBookError.message("Lo stato ricevuto non corrisponde all’invio richiesto.")
+            throw OpenBookError.message(L10n.text("upload.mismatch"))
         }
         return value
     }
@@ -402,10 +402,10 @@ public struct APIClient: Sendable {
         var request = try publicationRequest(id: id, credentials: credentials)
         request.httpMethod = "DELETE"
         let (_, response) = try await response(request)
-        guard response.statusCode == 204 else { throw OpenBookError.message("Annullamento non confermato. Aggiorna lo stato dell’invio.") }
+        guard response.statusCode == 204 else { throw OpenBookError.message(L10n.text("upload.cancelUncertain")) }
     }
     private func publicationRequest(id: String, credentials: Credentials) throws -> URLRequest {
-        guard UUID(uuidString: id) != nil else { throw OpenBookError.message("Identificativo dell’invio non valido.") }
+        guard UUID(uuidString: id) != nil else { throw OpenBookError.message(L10n.text("upload.invalidID")) }
         return authorizedRequest(path: "/rest/v1/postPublication/\(id.lowercased())", credentials: credentials)
     }
 
@@ -424,7 +424,7 @@ public struct APIClient: Sendable {
     private func readPost(_ request: URLRequest, id: String) async throws -> Post {
         let (post, reply): (Post, HTTPURLResponse) = try await decode(request)
         guard reply.statusCode == 200, post.id.lowercased() == id.lowercased() else {
-            throw OpenBookError.message("Il post ricevuto non corrisponde a quello richiesto.")
+            throw OpenBookError.message(L10n.text("post.mismatch"))
         }
         return post
     }
@@ -434,7 +434,7 @@ public struct APIClient: Sendable {
         request.httpMethod = "DELETE"
         let (_, response) = try await response(request)
         guard response.statusCode == 204 else {
-            throw OpenBookError.message("Risposta inattesa alla cancellazione del post. Aggiorna la timeline prima di riprovare.")
+            throw OpenBookError.message(L10n.text("post.deleteUnexpected"))
         }
     }
 
@@ -443,7 +443,7 @@ public struct APIClient: Sendable {
         request.httpMethod = liked ? "PUT" : "DELETE"
         let (_, response) = try await response(request)
         guard liked ? [201, 204].contains(response.statusCode) : response.statusCode == 204 else {
-            throw OpenBookError.message("Risposta inattesa all’aggiornamento del Mi piace.")
+            throw OpenBookError.message(L10n.text("post.likeUnexpected"))
         }
     }
 
@@ -452,12 +452,12 @@ public struct APIClient: Sendable {
         request.httpMethod = announced ? "PUT" : "DELETE"
         let (_, response) = try await response(request)
         guard announced ? [201, 204].contains(response.statusCode) : response.statusCode == 204 else {
-            throw OpenBookError.message("Risposta inattesa all’aggiornamento del rilancio. Aggiorna il post prima di riprovare.")
+            throw OpenBookError.message(L10n.text("post.boostUnexpected"))
         }
     }
 
     private func postRequest(id: String, suffix: String = "", credentials: Credentials) throws -> URLRequest {
-        guard UUID(uuidString: id) != nil else { throw OpenBookError.message("Identificativo del post non valido.") }
+        guard UUID(uuidString: id) != nil else { throw OpenBookError.message(L10n.text("post.invalidID")) }
         return authorizedRequest(path: "/rest/v1/posts/\(id)\(suffix)", credentials: credentials)
     }
 
@@ -471,16 +471,16 @@ public struct APIClient: Sendable {
         let (data, response) = try await response(request)
         if following {
             guard [200, 201].contains(response.statusCode) else {
-                throw OpenBookError.message("Risposta inattesa alla richiesta di seguito.")
+                throw OpenBookError.message(L10n.text("follow.unexpected"))
             }
             let value = try JSONDecoder().decode(Follow.self, from: data)
             guard value.status == .pending || value.status == .accepted else {
-                throw OpenBookError.message("Stato della richiesta di seguito non riconosciuto.")
+                throw OpenBookError.message(L10n.text("follow.unknownStatus"))
             }
             return value
         }
         guard response.statusCode == 204 else {
-            throw OpenBookError.message("Risposta inattesa all’annullamento del segui.")
+            throw OpenBookError.message(L10n.text("follow.stopUnexpected"))
         }
         return Follow(followStatus: "none")
     }
@@ -488,7 +488,7 @@ public struct APIClient: Sendable {
     public func person(id: String, credentials: Credentials) async throws -> Person {
         let person: Person = try await decode(personRequest(id: id, credentials: credentials)).0
         guard person.id.lowercased() == id.lowercased() else {
-            throw OpenBookError.message("Il profilo ricevuto non corrisponde a quello richiesto.")
+            throw OpenBookError.message(L10n.text("profile.mismatch"))
         }
         return person
     }
@@ -497,16 +497,16 @@ public struct APIClient: Sendable {
         let matches = try await searchProfiles(query: mention.handle, credentials: credentials).filter(mention.matches)
         try Task.checkCancellation()
         guard let profile = matches.first else {
-            throw OpenBookError.message("Il profilo \(mention.handle) non è disponibile nella ricerca di questa istanza.")
+            throw OpenBookError.message(L10n.text("profile.notFound", mention.handle))
         }
         guard matches.allSatisfy({ $0.id.lowercased() == profile.id.lowercased() }) else {
-            throw OpenBookError.message("Più profili corrispondono a \(mention.handle).")
+            throw OpenBookError.message(L10n.text("profile.ambiguous", mention.handle))
         }
         return try await person(id: profile.id, credentials: credentials)
     }
 
     public func people(id: String, relationship: Relationship, after: String?, credentials: Credentials) async throws -> PeoplePage {
-        if let after, UUID(uuidString: after) == nil { throw OpenBookError.message("Cursore persona non valido.") }
+        if let after, UUID(uuidString: after) == nil { throw OpenBookError.message(L10n.text("people.invalidCursor")) }
         var query = [URLQueryItem(name: "limit", value: "20"), .init(name: "sort", value: "personId"), .init(name: "direction", value: "asc")]
         if let after { query.append(.init(name: "after", value: after)) }
         let request = try personRequest(id: id, suffix: "/\(relationship.rawValue)", query: query, credentials: credentials)
@@ -516,7 +516,7 @@ public struct APIClient: Sendable {
     }
 
     public func followRequests(after: String? = nil, credentials: Credentials) async throws -> PeoplePage {
-        if let after, UUID(uuidString: after) == nil { throw OpenBookError.message("Cursore persona non valido.") }
+        if let after, UUID(uuidString: after) == nil { throw OpenBookError.message(L10n.text("people.invalidCursor")) }
         var query = [URLQueryItem(name: "limit", value: "20"), .init(name: "sort", value: "personId"), .init(name: "direction", value: "asc")]
         if let after { query.append(.init(name: "after", value: after)) }
         let (people, response): ([PersonReference], HTTPURLResponse) = try await decode(
@@ -525,7 +525,7 @@ public struct APIClient: Sendable {
     }
 
     public func decideFollowRequest(personID: String, accept: Bool, credentials: Credentials) async throws {
-        guard UUID(uuidString: personID) != nil else { throw OpenBookError.message("Identificativo persona non valido.") }
+        guard UUID(uuidString: personID) != nil else { throw OpenBookError.message(L10n.text("people.invalidID")) }
         var request = authorizedRequest(path: "/rest/v1/me/follow-requests/\(personID.lowercased())", credentials: credentials)
         request.httpMethod = accept ? "PATCH" : "DELETE"
         if accept {
@@ -534,7 +534,7 @@ public struct APIClient: Sendable {
         }
         let (_, response) = try await response(request)
         guard response.statusCode == 204 else {
-            throw OpenBookError.message("Risposta inattesa alla gestione della richiesta di follow.")
+            throw OpenBookError.message(L10n.text("requests.unexpected"))
         }
     }
 
@@ -550,14 +550,14 @@ public struct APIClient: Sendable {
     public func unreadNotificationCount(credentials: Credentials) async throws -> Int {
         let request = authorizedRequest(path: "/rest/v1/me/notifications/unread-count", credentials: credentials)
         let (value, _): (UnreadNotifications, HTTPURLResponse) = try await decode(request)
-        guard value.notificationUnreadCount >= 0 else { throw OpenBookError.message("Contatore delle notifiche non valido.") }
+        guard value.notificationUnreadCount >= 0 else { throw OpenBookError.message(L10n.text("notifications.invalidCount")) }
         return value.notificationUnreadCount
     }
 
     public func markNotificationsRead(id: String? = nil, credentials: Credentials) async throws {
         var path = "/rest/v1/me/notifications"
         if let id {
-            guard let uuid = UUID(uuidString: id) else { throw OpenBookError.message("Identificativo della notifica non valido.") }
+            guard let uuid = UUID(uuidString: id) else { throw OpenBookError.message(L10n.text("notifications.invalidID")) }
             path += "/\(uuid.uuidString.lowercased())"
         }
         var request = authorizedRequest(path: path, credentials: credentials)
@@ -565,7 +565,7 @@ public struct APIClient: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data(#"{"notificationRead":true}"#.utf8)
         let (_, reply) = try await response(request)
-        guard reply.statusCode == 204 else { throw OpenBookError.message("Lettura della notifica non confermata.") }
+        guard reply.statusCode == 204 else { throw OpenBookError.message(L10n.text("notifications.readUncertain")) }
     }
 
     public func collections(source: CollectionSource, next: URL? = nil,
@@ -599,7 +599,7 @@ public struct APIClient: Sendable {
                                  credentials: Credentials) async throws -> SavedCollection? {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (1...100).contains(name.unicodeScalars.count) else {
-            throw OpenBookError.message("Il nome della collezione deve contenere da 1 a 100 caratteri.")
+            throw OpenBookError.message(L10n.text("collection.nameLimit"))
         }
         if let item { try validateCollectionID(item.id) }
         var fields = ["collectionName": name, "collectionVisibility": visibility.rawValue]
@@ -609,25 +609,25 @@ public struct APIClient: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(fields)
         let (data, reply) = try await response(request)
-        guard reply.statusCode == 201 else { throw OpenBookError.message("Creazione della collezione non confermata.") }
+        guard reply.statusCode == 201 else { throw OpenBookError.message(L10n.text("collection.createUncertain")) }
         return try? JSONDecoder().decode(SavedCollection.self, from: data)
     }
 
     public func updateCollection(id: String, description: String?, descriptionChanged: Bool, visibility: CollectionVisibility?,
                                  credentials: Credentials) async throws -> SavedCollection {
         guard (description?.unicodeScalars.count ?? 0) <= 2000 else {
-            throw OpenBookError.message("La descrizione può contenere al massimo 2000 caratteri.")
+            throw OpenBookError.message(L10n.text("collection.descriptionLimit"))
         }
         var fields: [String: String?] = [:]
         if descriptionChanged { fields.updateValue(description, forKey: "collectionDescription") }
         if let visibility { fields["collectionVisibility"] = visibility.rawValue }
-        guard !fields.isEmpty else { throw OpenBookError.message("Non ci sono modifiche da salvare.") }
+        guard !fields.isEmpty else { throw OpenBookError.message(L10n.text("edit.unchanged")) }
         var request = try authorizedRequest(path: collectionPath(id), credentials: credentials)
         request.httpMethod = "PATCH"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(fields)
         let (value, reply): (SavedCollection, HTTPURLResponse) = try await decode(request)
-        guard reply.statusCode == 200 else { throw OpenBookError.message("Modifica della collezione non confermata.") }
+        guard reply.statusCode == 200 else { throw OpenBookError.message(L10n.text("collection.editUncertain")) }
         try validateCollection(value, for: id)
         return value
     }
@@ -639,11 +639,11 @@ public struct APIClient: Sendable {
         var request = authorizedRequest(path: "\(path)/\(item.resource)/\(item.id)", credentials: credentials)
         request.httpMethod = saved ? "PUT" : "DELETE"
         let (_, reply) = try await response(request)
-        guard reply.statusCode == 204 else { throw OpenBookError.message("Salvataggio nella collezione non confermato.") }
+        guard reply.statusCode == 204 else { throw OpenBookError.message(L10n.text("collection.saveUncertain")) }
     }
 
     private func validateCollectionID(_ id: String) throws {
-        guard UUID(uuidString: id) != nil else { throw OpenBookError.message("Identificativo non valido.") }
+        guard UUID(uuidString: id) != nil else { throw OpenBookError.message(L10n.text("resource.invalidID")) }
     }
 
     private func collectionPath(_ id: String) throws -> String {
@@ -653,7 +653,7 @@ public struct APIClient: Sendable {
 
     private func validateCollection(_ value: SavedCollection, for id: String) throws {
         guard value.id.lowercased() == id.lowercased() else {
-            throw OpenBookError.message("La collezione ricevuta non corrisponde a quella richiesta.")
+            throw OpenBookError.message(L10n.text("collection.mismatch"))
         }
     }
 
@@ -669,7 +669,7 @@ public struct APIClient: Sendable {
             request.httpBody = try JSONEncoder().encode(["conversationLastReadMessageId": readThrough.uuidString.lowercased()])
         }
         let (value, _): (Conversation, HTTPURLResponse) = try await decode(request)
-        guard value.conversationId == id else { throw OpenBookError.message("Conversazione non valida.") }
+        guard value.conversationId == id else { throw OpenBookError.message(L10n.text("conversation.invalid")) }
         return value
     }
 
@@ -690,7 +690,7 @@ public struct APIClient: Sendable {
         }
         let (items, reply): ([PrivateMessage], HTTPURLResponse) = try await decode(request)
         guard items.allSatisfy({ $0.messageConversationId == id }) else {
-            throw OpenBookError.message("Messaggi di una conversazione diversa.")
+            throw OpenBookError.message(L10n.text("conversation.mismatch"))
         }
         let next = try items.isEmpty ? nil : nextLink(reply, relativeTo: request.url)
         if let next {
@@ -767,14 +767,14 @@ public struct APIClient: Sendable {
               anchor.flatMap(UUID.init(uuidString:)) != nil,
               limit.map({ $0.value.flatMap(Int.init).map { (1...100).contains($0) } ?? false }) ?? true,
               filter.map({ query.contains($0) }) ?? true else {
-            throw OpenBookError.message("La pagina successiva non appartiene alla lista richiesta. Ricarica dall’inizio.")
+            throw OpenBookError.message(L10n.text("page.wrongList"))
         }
     }
 
     private func validateUUIDAnchor(_ link: URL, lastID: String?, cursor: String = "after") throws {
         let anchor = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == cursor }?.value
         guard let lastID, anchor?.lowercased() == lastID.lowercased() else {
-            throw OpenBookError.message("Il riferimento della pagina successiva non corrisponde all’ultima voce. Ricarica dall’inizio.")
+            throw OpenBookError.message(L10n.text("page.wrongCursor"))
         }
     }
 
@@ -785,7 +785,7 @@ public struct APIClient: Sendable {
     }
 
     private func personRequest(id: String, suffix: String = "", query: [URLQueryItem] = [], credentials: Credentials) throws -> URLRequest {
-        guard UUID(uuidString: id) != nil else { throw OpenBookError.message("Inserisci un identificativo persona UUID valido.") }
+        guard UUID(uuidString: id) != nil else { throw OpenBookError.message(L10n.text("people.uuid")) }
         return authorizedRequest(path: "/rest/v1/persons/\(id)\(suffix)", query: query, credentials: credentials)
     }
 
@@ -801,19 +801,20 @@ public struct APIClient: Sendable {
                                       validation: ValidationContext = .standard) async throws -> (T, HTTPURLResponse) {
         let (data, response) = try await response(input, tokenExchange: tokenExchange, validation: validation)
         do { return (try JSONDecoder().decode(T.self, from: data), response) }
-        catch { throw OpenBookError.message("La risposta non corrisponde al formato API atteso. La specifica potrebbe essere cambiata.") }
+        catch { throw OpenBookError.message(L10n.text("server.schema")) }
     }
 
     private func response(_ input: URLRequest, tokenExchange: Bool = false, uploadFile: URL? = nil,
                           validation: ValidationContext = .standard) async throws -> (Data, HTTPURLResponse) {
         var request = input
         request.setValue("application/json, application/problem+json", forHTTPHeaderField: "Accept")
+        request.setValue(L10n.language, forHTTPHeaderField: "Accept-Language")
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let data: Data
         let rawResponse: URLResponse
         if let uploadFile { (data, rawResponse) = try await session.upload(for: request, fromFile: uploadFile) }
         else { (data, rawResponse) = try await session.data(for: request) }
-        guard let response = rawResponse as? HTTPURLResponse else { throw OpenBookError.message("Risposta del server non valida.") }
+        guard let response = rawResponse as? HTTPURLResponse else { throw OpenBookError.message(L10n.text("server.invalid")) }
         guard (200..<300).contains(response.statusCode) else {
             let problem = try? JSONDecoder().decode(Problem.self, from: data)
             if validation == .hashtagSearch, response.statusCode == 422,
@@ -824,17 +825,17 @@ public struct APIClient: Sendable {
             }
             if validation == .locationPublication, response.statusCode == 422, let fields = problem?.errors?.keys, !fields.isEmpty,
                fields.allSatisfy({ $0 == "postAttributes" || $0 == "postAttributes.postLocation" || $0.hasPrefix("postAttributes.postLocation.") }) {
-                throw OpenBookError.http(422, "L’istanza non ha accettato la posizione. Disattiva «Aggiungi località al post» per pubblicare senza.")
+                throw OpenBookError.http(422, L10n.text("location.rejected"))
             }
             if validation == .privateMessage, response.statusCode == 422,
                let fields = problem?.errors?.keys, fields.contains(where: { $0 == "messageShare" || $0.hasPrefix("messageShare.") }) {
-                throw OpenBookError.http(422, "L’istanza non ha accettato la condivisione. Il messaggio non è stato inviato.")
+                throw OpenBookError.http(422, L10n.text("share.rejected"))
             }
             if response.statusCode == 403, problem?.code == "emailVerificationRequired" {
                 if validation == .privateMessage {
-                    throw OpenBookError.http(403, "Verifica il tuo indirizzo email sul sito dell’istanza prima di inviare messaggi.")
+                    throw OpenBookError.http(403, L10n.text("messages.verifyEmail"))
                 }
-                throw OpenBookError.http(403, "Verifica il tuo indirizzo email sul sito dell’istanza prima di pubblicare post o commenti. Dopo la verifica puoi riprovare senza accedere nuovamente.")
+                throw OpenBookError.http(403, L10n.text("composer.verifyEmail"))
             }
             if tokenExchange, [400, 401].contains(response.statusCode) {
                 switch problem?.error {
@@ -847,13 +848,13 @@ public struct APIClient: Sendable {
             }
             let fallback: String
             switch response.statusCode {
-            case 401: fallback = "Sessione scaduta o revocata. Accedi nuovamente."
-            case 403: fallback = "L’account non può accedere a questa risorsa."
-            case 404: fallback = "Risorsa non trovata o non disponibile."
-            case 429: fallback = "Troppe richieste. Riprova più tardi."
-            case 503: fallback = "API temporaneamente non disponibili."
-            case 300..<400: fallback = "Il server richiede un reindirizzamento. Controlla l’indirizzo dell’istanza."
-            default: fallback = "Impossibile completare la richiesta."
+            case 401: fallback = L10n.text("auth.expired")
+            case 403: fallback = L10n.text("server.forbidden")
+            case 404: fallback = L10n.text("server.missing")
+            case 429: fallback = L10n.text("server.rateLimit")
+            case 503: fallback = L10n.text("server.unavailable")
+            case 300..<400: fallback = L10n.text("server.redirect")
+            default: fallback = L10n.text("server.failed")
             }
             // OAuth errors may contain sensitive values: show only controlled messages for them.
             let validation = response.statusCode == 422 ? problem?.errors?.sorted(by: { $0.key < $1.key }).flatMap(\.value).joined(separator: "\n") : nil

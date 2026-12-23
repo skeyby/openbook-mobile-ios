@@ -39,6 +39,6 @@ struct KeychainStore {
     }
 
     private func failure(_ status: OSStatus) -> OpenBookError {
-        .message("Impossibile accedere al Portachiavi (\(status)).")
+        .message(L10n.text("auth.keychain", status))
     }
 }

@@ -110,6 +110,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
+        #expect(request.value(forHTTPHeaderField: "Accept-Language") == L10n.bundle.preferredLocalizations.first)
         let url = request.url!
         let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)!
         var status = 200
@@ -305,7 +306,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
             _ = try await api.searchProfiles(query: " \t\n", credentials: credentials)
             Issue.record("La ricerca vuota deve essere rifiutata senza una richiesta HTTP.")
         } catch OpenBookError.message(let message) {
-            #expect(message == "Inserisci un nome, un nome utente o un handle.")
+            #expect(message == L10n.text("search.personRequired"))
         }
     }
 
@@ -320,7 +321,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
             _ = try await api.person(mention: PostMention(username: "alex", domain: "social.example"), credentials: credentials)
             Issue.record("A result with a matching domain prefix is a different profile.")
         } catch OpenBookError.message(let message) {
-            #expect(message.contains("@alex@social.example non è disponibile"))
+            #expect(message == L10n.text("profile.notFound", "@alex@social.example"))
         }
     }
 
@@ -330,7 +331,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
             _ = try await api.person(id: "01900000-0000-7000-8000-000000000099", credentials: credentials)
             Issue.record("A different profile must be rejected.")
         } catch OpenBookError.message(let message) {
-            #expect(message == "Il profilo ricevuto non corrisponde a quello richiesto.")
+            #expect(message == L10n.text("profile.mismatch"))
         }
     }
 
@@ -343,7 +344,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
                 _ = try await api.posts(engine: .world, nextPage: nextPage, credentials: credentials)
                 Issue.record("Unsupported continuation parameter: \(extra)")
             } catch OpenBookError.message(let message) {
-                #expect(message.contains("non appartiene alla sorgente selezionata"))
+                #expect(message == L10n.text("page.wrongSource"))
             }
         }
     }
@@ -363,7 +364,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
         let missing = PostFeed(source: .hashtag(try #require(PostHashtag("missing"))), api: api)
         await missing.load(reset: true) { credentials }
         #expect(!missing.timeline.hasLoaded)
-        #expect(missing.errorMessage == "Il feed di #missing non è disponibile su questa istanza.")
+        #expect(missing.errorMessage == L10n.text("tags.noFeed", "#missing"))
     }
 
     @MainActor @Test func hashtagFeedFollowsEncodedLinksAndStopsAtRepeatedCursor() async throws {
@@ -388,7 +389,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
         let next = try #require(feed.timeline.nextPage)
         await feed.load(reset: false) { credentials }
         #expect(feed.needsRestart)
-        #expect(feed.errorMessage?.contains("Ricarica dall’inizio") == true)
+        #expect(feed.errorMessage == L10n.text("feed.expired"))
         #expect(feed.timeline.posts.count == 1)
         #expect(feed.timeline.nextPage == next)
         #expect(await feed.load(reset: false) { credentials } == nil)
@@ -414,7 +415,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
                 _ = try await api.posts(source: source, nextPage: nextPage, credentials: credentials)
                 Issue.record("An invalid continuation reached the hashtag feed.")
             } catch OpenBookError.message(let message) {
-                #expect(message.hasPrefix("La pagina successiva non appartiene"))
+                #expect(message == L10n.text("page.wrongSource"))
             }
         }
     }

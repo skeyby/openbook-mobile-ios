@@ -13,6 +13,7 @@ private final class NotificationProtocol: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 
     override func startLoading() {
+        #expect(request.value(forHTTPHeaderField: "Accept-Language") == L10n.bundle.preferredLocalizations.first)
         do {
             let (status, data, headers) = try response()
             let reply = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!
@@ -267,7 +268,7 @@ private final class NotificationProtocol: URLProtocol, @unchecked Sendable {
         #expect(inbox.unreadCount == nil && inbox.writeError == nil)
         #expect(await feed.load(reset: true) { auth } == nil)
         #expect(!feed.timeline.hasLoaded)
-        #expect(feed.errorMessage == "Il feed è temporaneamente indisponibile.")
+        #expect(feed.errorMessage == L10n.text("feed.unavailable"))
     }
 
     @Test func inboxOpenedBeforeAnEndpointDisappearsCanRecoverAfterUpgrade() async throws {

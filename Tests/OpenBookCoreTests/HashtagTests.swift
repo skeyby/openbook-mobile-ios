@@ -169,7 +169,7 @@ private final class HashtagProtocol: URLProtocol, @unchecked Sendable {
             _ = try await api.followedHashtags(nextPage: malicious, credentials: auth)
             Issue.record("Foreign continuation was accepted")
         } catch OpenBookError.message(let message) {
-            #expect(message.contains("non appartiene"))
+            #expect(message == L10n.text("tags.wrongPage"))
         }
     }
 
@@ -188,7 +188,7 @@ private final class HashtagProtocol: URLProtocol, @unchecked Sendable {
             _ = try await api.followedHashtags(nextPage: next, credentials: auth)
             Issue.record("Invalid continuation was accepted")
         } catch OpenBookError.message(let message) {
-            #expect(message.contains("non appartiene"))
+            #expect(message == L10n.text("tags.wrongPage"))
         }
     }
 

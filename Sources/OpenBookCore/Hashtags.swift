@@ -128,7 +128,7 @@ public final class HashtagFollows {
             guard session == generation else { return false }
             states[tag] = nil
             unconfirmed[tag] = status
-            errors[tag] = "\(error.localizedDescription) Aggiorna lo stato prima di riprovare."
+            errors[tag] = L10n.text("error.refreshStatus", error.localizedDescription)
             return false
         }
     }

@@ -6,9 +6,9 @@ public struct PatchPost: Encodable, Sendable {
     public let postVisibility: PostVisibility?
 
     public init(content: String? = nil, visibility: PostVisibility? = nil) throws {
-        guard content != nil || visibility != nil else { throw OpenBookError.message("Non ci sono modifiche da salvare.") }
+        guard content != nil || visibility != nil else { throw OpenBookError.message(L10n.text("edit.unchanged")) }
         if let content, content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            throw OpenBookError.message("Il testo del post non può essere vuoto.")
+            throw OpenBookError.message(L10n.text("post.empty"))
         }
         postContent = content
         postVisibility = visibility
@@ -64,8 +64,8 @@ public final class PostManagement {
         } catch {
             guard session == generation else { return nil }
             if case OpenBookError.http(409, _) = error {
-                errors[post.id] = "Questo post contiene elementi che l’API non permette ancora di modificare. Nessuna modifica applicata."
-            } else { errors[post.id] = "Salvataggio non confermato. \(error.localizedDescription) Rileggi il post prima di riprovare." }
+                errors[post.id] = L10n.text("post.editUnsupported")
+            } else { errors[post.id] = L10n.text("post.saveUncertain", error.localizedDescription) }
             return nil
         }
     }
@@ -84,7 +84,7 @@ public final class PostManagement {
             deleted.insert(post.id); updates[post.id] = nil; revision += 1
             return true
         } catch {
-            if session == generation { errors[post.id] = "Cancellazione non confermata. \(error.localizedDescription) Aggiorna la timeline prima di riprovare." }
+            if session == generation { errors[post.id] = L10n.text("post.deleteUncertain", error.localizedDescription) }
             return false
         }
     }
@@ -124,9 +124,9 @@ public final class PostEditor: Identifiable {
             try Task.checkCancellation()
             let post = try await api.post(id: id, credentials: credentials)
             try Task.checkCancellation()
-            guard post.isOwned(by: currentPersonID) else { throw OpenBookError.message("Puoi modificare soltanto i tuoi post.") }
+            guard post.isOwned(by: currentPersonID) else { throw OpenBookError.message(L10n.text("post.ownerOnly")) }
             guard post.supportsBasicEditing, let audience = PostVisibility(rawValue: post.postVisibility) else {
-                throw OpenBookError.message("Questo post contiene elementi che non sono ancora modificabili nell’app.")
+                throw OpenBookError.message(L10n.text("post.editDisabled"))
             }
             original = post; content = post.postContent; visibility = audience
             requiresReload = false
@@ -150,7 +150,7 @@ public final class PostEditor: Identifiable {
                 return true
             }
             requiresReload = true
-            errorMessage = management.errors[original.id] ?? "Impossibile salvare il post."
+            errorMessage = management.errors[original.id] ?? L10n.text("post.saveFailed")
         } catch { errorMessage = error.localizedDescription }
         return false
     }

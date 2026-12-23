@@ -73,7 +73,7 @@ public final class PostAnnounces {
         } catch {
             guard generation == sessionGeneration else { return }
             errors[post.id] = saved
-                ? "Rilancio aggiornato, ma il contatore non è disponibile. Riprova ad aggiornarlo."
+                ? L10n.text("post.boostNoCount")
                 : error.localizedDescription
         }
     }

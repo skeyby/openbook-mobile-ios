@@ -2,7 +2,7 @@
 
 A native SwiftUI client for OpenBook, built for iPhone and iPad with a shared macOS app. Connect to a compatible OpenBook instance, browse your timeline, and interact with people and posts.
 
-The project is in early development and follows an evolving, experimental REST API. The interface is currently in Italian. It uses Swift 6 and Apple frameworks, with no third-party package dependencies.
+The project is in early development and follows an evolving, experimental REST API. The interface follows the system’s app language preference and supports English (fallback), Italian and Finnish. It uses Swift 6 and Apple frameworks, with no third-party package dependencies.
 
 ## Features
 
@@ -129,6 +129,12 @@ xcodebuild -project OpenBook.xcodeproj -scheme OpenBook \
 ```
 
 Unsigned builds check compilation only. Use normal Xcode execution with local simulator signing to test the app, including Keychain access. `swift build --product OpenBookDesktop` also checks the shared views, but that helper executable does not replace the Xcode app bundle for browser authentication or sandbox testing.
+
+### Localization
+
+Use semantic keys such as `composer.publish` with `L10n.text` and `L10n.count`. Edit the manual entries in [Localizable.xcstrings](Localization/Localizable.xcstrings) for all three languages. Use `%@` for text arguments and `%lld` for counts with singular and plural variants. Keep instance data, user content and API values separate from UI copy. Permission prompts live in [InfoPlist.xcstrings](Localization/InfoPlist.xcstrings) with English defaults in the app plist.
+
+Xcode compiles both catalogs. The SwiftPM build tool plugin invokes Xcode’s `xcstringstool` for the shared library. Run `python3 Scripts/check_localizations.py` to validate keys, translations and format arguments. Test each language via the scheme’s App Language setting.
 
 The [validation guide](docs/VALIDATION.md) describes automated checks and manual smoke tests. Automated tests run through SwiftPM; the Xcode scheme currently has no separate test target.
 

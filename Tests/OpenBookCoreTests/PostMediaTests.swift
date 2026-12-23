@@ -62,6 +62,7 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
+        #expect(request.value(forHTTPHeaderField: "Accept-Language") == L10n.bundle.preferredLocalizations.first)
         let (code, data, headers) = MediaBackend.shared.response(request)
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: headers)!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data); client?.urlProtocolDidFinishLoading(self)
@@ -310,7 +311,7 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
             #expect(composer.content == "Draft" && composer.attachments.count == 1)
             #expect(FileManager.default.fileExists(atPath: composer.attachments[0].file.url.path))
             #expect(composer.uncertain == (status == 500))
-            if status == 403 { #expect(composer.errorMessage?.contains("Verifica il tuo indirizzo email") == true) }
+            if status == 403 { #expect(composer.errorMessage?.contains(L10n.text("composer.verifyEmail")) == true) }
             #expect(MediaBackend.shared.state(key).calls.count == 1)
         }
     }
@@ -392,10 +393,10 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         let composer = PostComposer(api: api)
         composer.setUploadLimits(try InstanceUploadLimits(maxAttachmentsPerPost: 1, maxAttachmentBytes: 5, maxVideoAttachmentBytes: nil, maxRequestBytes: nil))
         #expect(!composer.add(try attachment("123456")))
-        #expect(composer.attachments.isEmpty && composer.errorMessage?.contains("supera il limite") == true)
+        #expect(composer.attachments.isEmpty && composer.errorMessage == L10n.text("upload.tooLarge", 1, InstanceUploadLimits.describe(5), 5, L10n.text("upload.file")))
         #expect(composer.add(try attachment("12345")))
         #expect(!composer.add(try attachment("1")))
-        #expect(composer.attachments.count == 1 && composer.errorMessage?.contains("massimo 1") == true)
+        #expect(composer.attachments.count == 1 && composer.errorMessage == L10n.count("attachments.max", 1))
         composer.setUploadLimits(nil)
         #expect(composer.hasDraft && !composer.canSubmit)
         _ = await composer.submit { Issue.record("Limits rejected before credentials"); throw CancellationError() }
@@ -429,7 +430,10 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         let composer = PostComposer(); composer.setUploadLimits(limits)
         #expect(composer.add(file) && composer.canSubmit)
         composer.content = String(repeating: "👋", count: 10)
-        #expect(!composer.canSubmit && composer.preflightError?.contains("testo e struttura") == true)
+        #expect(!composer.canSubmit)
+        let actual = try #require(composer.requestByteCount)
+        #expect(composer.preflightError == L10n.text("upload.overLimit", InstanceUploadLimits.describe(actual), actual,
+                                                      InstanceUploadLimits.describe(size + 5), size + 5))
         composer.content = ""
         composer.setAltText(id: file.id, text: String(repeating: "x", count: 50))
         #expect(!composer.canSubmit && composer.requestByteCount! > size + 5)

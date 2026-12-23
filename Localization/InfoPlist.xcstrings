@@ -1,0 +1,99 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "comment" : "Bundle display name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OpenBook"
+          }
+        }
+      }
+    },
+    "CFBundleName" : {
+      "comment" : "Bundle name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OpenBook"
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenBook connects to your development instance on the local network."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenBook yhdistää lähiverkon kehityspalvelimeen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenBook si collega alla tua istanza di sviluppo nella rete locale."
+          }
+        }
+      }
+    },
+    "NSLocationUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenBook uses your location when you choose to add it to a post. Coordinates are sent to your instance when you publish."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenBook käyttää sijaintiasi, kun päätät lisätä sen julkaisuun. Koordinaatit lähetetään palvelimellesi julkaisuhetkellä."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenBook usa la posizione quando scegli di aggiungere una località al post. Le coordinate vengono inviate all’istanza quando pubblichi."
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenBook uses your location when you choose to add it to a post. Coordinates are sent to your instance when you publish."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenBook käyttää sijaintiasi, kun päätät lisätä sen julkaisuun. Koordinaatit lähetetään palvelimellesi julkaisuhetkellä."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenBook usa la posizione quando scegli di aggiungere una località al post. Le coordinate vengono inviate all’istanza quando pubblichi."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

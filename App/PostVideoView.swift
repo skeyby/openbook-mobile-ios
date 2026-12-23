@@ -20,7 +20,7 @@ struct PostVideoView: View {
     @State private var retryID = UUID()
 
     private var needsPlayer: Bool { visible || (manuallyStarted && anyVisible) || fullscreen }
-    private var description: String { media.mediaAltText ?? "Video allegato" }
+    private var description: String { media.mediaAltText ?? L10n.text("video.attached") }
     private var aspect: CGFloat {
         guard let width = media.mediaWidth, let height = media.mediaHeight, width > 0, height > 0 else { return 16 / 9 }
         // Keep very tall media bounded in a scrolling feed.
@@ -40,11 +40,11 @@ struct PostVideoView: View {
                         }
                         if failed {
                             VStack(spacing: 8) {
-                                Text("Video non disponibile")
-                                Button("Riprova") { retryID = UUID() }.buttonStyle(.bordered)
+                                Text(L10n.text("video.unavailable"))
+                                Button(L10n.text("action.retry")) { retryID = UUID() }.buttonStyle(.bordered)
                             }.padding().background(.black.opacity(0.8))
                         } else if visible {
-                            ProgressView("Caricamento video…").tint(.white)
+                            ProgressView(L10n.text("video.loading")).tint(.white)
                                 .padding().background(.black.opacity(0.7)).allowsHitTesting(false)
                         }
                     }
@@ -58,17 +58,17 @@ struct PostVideoView: View {
                         } label: {
                             Image(systemName: "play.fill").font(.title)
                                 .frame(width: 56, height: 56).background(.black.opacity(0.7), in: Circle())
-                        }.accessibilityLabel("Riproduci video: \(description)")
+                        }.accessibilityLabel(L10n.text("video.play", description))
                     }
                     if let player {
                         VStack {
                             HStack {
-                                VideoOverlayButton(title: muted ? "Attiva audio" : "Disattiva audio",
+                                VideoOverlayButton(title: muted ? L10n.text("video.unmute") : L10n.text("video.mute"),
                                                    icon: muted ? "speaker.slash.fill" : "speaker.wave.2.fill") {
                                     muted.toggle(); player.isMuted = muted
                                 }
                                 Spacer()
-                                VideoOverlayButton(title: "Video a tutto schermo", icon: "arrow.up.left.and.arrow.down.right") {
+                                VideoOverlayButton(title: L10n.text("video.full"), icon: "arrow.up.left.and.arrow.down.right") {
                                     fullscreen = true
                                 }
                             }
@@ -175,12 +175,12 @@ private struct FullscreenPostVideo: View {
             Color.black.ignoresSafeArea()
             VideoPlayer(player: player).accessibilityLabel(description)
             HStack {
-                VideoOverlayButton(title: muted ? "Attiva audio" : "Disattiva audio",
+                VideoOverlayButton(title: muted ? L10n.text("video.unmute") : L10n.text("video.mute"),
                                    icon: muted ? "speaker.slash.fill" : "speaker.wave.2.fill") {
                     muted.toggle(); player.isMuted = muted
                 }
                 Spacer()
-                VideoOverlayButton(title: "Chiudi video", icon: "xmark") { dismiss() }
+                VideoOverlayButton(title: L10n.text("video.close"), icon: "xmark") { dismiss() }
             }.padding().foregroundStyle(.white)
         }
         .onAppear { muted = player.isMuted }

@@ -2,6 +2,8 @@
 
 ## Scelte
 
+La lingua dell’interfaccia segue le preferenze di sistema per l’app. I cataloghi in `Localization/` contengono inglese (lingua di sviluppo e di fallback), italiano e finlandese. `L10n` usa le stesse chiavi semantiche in SwiftUI e nel core, con il bundle principale per Xcode e quello del modulo per SwiftPM. Il catalogo `InfoPlist` contiene le motivazioni per i permessi di sistema. Ogni richiesta REST e OAuth inviata da `APIClient` include `Accept-Language` con la sola lingua effettiva dell’app (`it`, `en` o `fi`). L’istanza può ignorare la preferenza. I contenuti degli utenti, il testo delle notifiche e i dettagli degli errori forniti dal server conservano la lingua originale.
+
 SwiftUI permette di condividere schermate tra iPhone, iPad e Mac. Un unico target Xcode genera l’app nativa per iOS e macOS; il modulo `OpenBookCore` raccoglie modelli, composizione URL, OAuth e trasporto HTTP. Nessuna dipendenza esterna o generazione automatica dei modelli in questa fase: il contratto è piccolo e sperimentale.
 
 `AppStore`, isolato al MainActor, gestisce accesso, ripristino dal Portachiavi, rinnovo serializzato e disconnessione locale. Le viste chiedono credenziali valide prima delle letture. CredentialRenewal serializza il rinnovo nel Core: gli errori OAuth definitivi invalid_grant/invalid_client/unauthorized_client e i rifiuti 401 del token endpoint bloccano altri tentativi fino a una nuova sessione. AppStore rimuove le credenziali dal Portachiavi e mostra la necessità di accedere nuovamente, conservando schermata e bozza in memoria fino alla disconnessione esplicita; un client_id dichiarato non valido viene rimosso dalle preferenze. Errori temporanei di rete/5xx/429 non invalidano la sessione e restano riprovabili. Reset, cancellazione e identificativo del task impediscono che risultati della vecchia sessione salvino o invalidino quella nuova. Il client usa URLSession asincrona con timeout, senza cache persistente o cookie, e restituisce errori HTTP conservandone lo status. Errori Problem Details vengono presentati come testo.
@@ -156,7 +158,7 @@ PersonReference non contiene una mappa emoji: autori, nomi dei rilanci e liste p
 
 ## Date dei post
 
-PostTimestamp applica una politica di sola presentazione: tempo relativo numerico italiano con unità intere trascorse, da “Adesso” a secondi/minuti/ore, per età inferiore a 24 ore. Da 24 ore in poi e per timestamp futuri usa data e ora nel fuso del dispositivo. PostRow condivide PostDateText tra home, profili e dettaglio. Una TimelineView SwiftUI con sequenza lazy si risveglia solo al prossimo cambio di unità visibile (secondo, minuto, ora), inclusa la soglia delle 24 ore, poi termina gli aggiornamenti. Nessun refresh API e nessuna modifica alle stringhe originali usate nei cursori.
+PostTimestamp applica una politica di sola presentazione: tempo relativo numerico localizzato con unità intere trascorse, da “Ora” a secondi/minuti/ore, per età inferiore a 24 ore. Da 24 ore in poi e per timestamp futuri usa data e ora nel fuso del dispositivo. PostRow condivide PostDateText tra home, profili e dettaglio. Una TimelineView SwiftUI con sequenza lazy si risveglia solo al prossimo cambio di unità visibile (secondo, minuto, ora), inclusa la soglia delle 24 ore, poi termina gli aggiornamenti. Nessun refresh API e nessuna modifica alle stringhe originali usate nei cursori.
 
 I metadati dei post (data e stato di modifica) sono elementi testuali separati dal pulsante autore. Il pulsante espone nome, handle e suggerimento di navigazione; la sua etichetta non sostituisce i metadati per VoiceOver.
 
@@ -174,7 +176,7 @@ Dopo creazione/cancellazione il contatore del post è indisponibile finché GET 
 
 ## Errore emailVerificationRequired
 
-APIClient legge il nuovo ProblemDetails.code opzionale. Un 403 con emailVerificationRequired produce istruzioni in italiano per verificare l’email sul sito dell’istanza e riprovare con la sessione esistente. Il rifiuto è distinto da un esito incerto: post e commenti conservano la bozza e non impongono logout o refresh del token. Altri 403 mantengono la normale gestione degli errori. Non vengono inventati endpoint di verifica email.
+APIClient legge il nuovo ProblemDetails.code opzionale. Un 403 con emailVerificationRequired produce istruzioni localizzate per verificare l’email sul sito dell’istanza e riprovare con la sessione esistente. Il rifiuto è distinto da un esito incerto: post e commenti conservano la bozza e non impongono logout o refresh del token. Altri 403 mantengono la normale gestione degli errori. Non vengono inventati endpoint di verifica email.
 
 L’intestazione Commenti contiene titolo e azione Commenta sulla stessa riga; messaggi di conferma e bozza sono compatti nell’intestazione, senza righe List separate. La nota sulle conversazioni remote è nel footer. Su iOS la distanza tra sezioni è ridotta; contenuto del post e commenti mantengono un unico List.
 

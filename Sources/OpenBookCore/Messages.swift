@@ -33,7 +33,7 @@ public struct PrivateMessage: Decodable, Identifiable, Sendable {
     public let messageShare: MessageShare?
 
     public var attachmentLabel: String? {
-        messageShare?.title ?? (messageContent.isEmpty ? "Contenuto non disponibile" : nil)
+        messageShare?.title ?? (messageContent.isEmpty ? L10n.text("content.unavailable") : nil)
     }
 }
 
@@ -42,11 +42,11 @@ public enum MessageShare: Codable, Hashable, Sendable {
 
     public var title: String {
         switch self {
-        case .person: "Profilo condiviso"
-        case .post: "Post condiviso"
-        case .event: "Evento condiviso"
+        case .person: L10n.text("share.profile")
+        case .post: L10n.text("share.post")
+        case .event: L10n.text("share.event")
         case .hashtag(let tag): tag.title
-        case .unavailable: "Contenuto non disponibile"
+        case .unavailable: L10n.text("content.unavailable")
         }
     }
 
@@ -77,7 +77,7 @@ public enum MessageShare: Codable, Hashable, Sendable {
         case .post(let id): pair = ("post", .postId, id.uuidString.lowercased())
         case .event(let id): pair = ("event", .eventId, id.uuidString.lowercased())
         case .hashtag(let tag): pair = ("hashtag", .hashtagName, tag.name)
-        case .unavailable: throw OpenBookError.message("Contenuto non disponibile.")
+        case .unavailable: throw OpenBookError.message(L10n.text("share.unavailable"))
         }
         try fields.encode(pair.0, forKey: .shareType)
         try fields.encode(pair.2, forKey: pair.1)
@@ -102,7 +102,7 @@ public struct SharedPostPreview: Sendable {
         language = post.postLanguage
         if post.postCW {
             let warning = post.postCWText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            body = .warning(warning.isEmpty ? "Avviso sul contenuto" : warning)
+            body = .warning(warning.isEmpty ? L10n.text("warning.title") : warning)
             return
         }
         let media = post.postAttachments ?? []
@@ -140,8 +140,8 @@ public enum MessageSendError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidText: "Scrivi un messaggio di massimo 5.000 caratteri."
-        case .uncertain: "Invio non confermato. Controlla la conversazione prima di riprovare per evitare duplicati."
+        case .invalidText: L10n.text("messages.length")
+        case .uncertain: L10n.text("messages.unconfirmed")
         }
     }
 }

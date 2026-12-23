@@ -24,10 +24,10 @@ struct NotificationBell: View {
                     }
                 }
         }
-        .accessibilityLabel("Notifiche")
-        .accessibilityValue(count == 1 ? "1 notifica non letta" : "\(count) notifiche non lette")
+        .accessibilityLabel(L10n.text("notifications.title"))
+        .accessibilityValue(L10n.count("notifications.unread", count))
         .accessibilityIdentifier("notifications-button")
-        .help("Notifiche")
+        .help(L10n.text("notifications.title"))
     }
 }
 
@@ -59,15 +59,15 @@ struct NotificationsView: View {
                 .listRowSeparator(.hidden)
             }
             if inbox.pages.items.isEmpty && inbox.pages.hasLoaded && inbox.pages.errorMessage == nil {
-                ContentUnavailableView("Nessuna notifica", systemImage: "bell")
+                ContentUnavailableView(L10n.text("notifications.empty"), systemImage: "bell")
             }
             if let status = inbox.pages.status, [404, 405, 410, 501].contains(status) {
                 ContentUnavailableView {
-                    Label("Notifiche non disponibili", systemImage: "bell.slash")
+                    Label(L10n.text("notifications.unavailable"), systemImage: "bell.slash")
                 } description: {
-                    Text("Questa istanza non espone ancora le notifiche nell’app.")
+                    Text(L10n.text("notifications.unsupported"))
                 } actions: {
-                    Button("Riprova") { Task { await load(true) } }
+                    Button(L10n.text("action.retry")) { Task { await load(true) } }
                 }
             } else {
                 CollectionPagingControls(pages: inbox.pages, load: load).disabled(inbox.isMarkingRead)
@@ -78,13 +78,13 @@ struct NotificationsView: View {
         .frame(maxWidth: FeedLayout.columnWidth)
         .frame(maxWidth: .infinity)
         .background(.background)
-        .navigationTitle("Notifiche")
+        .navigationTitle(L10n.text("notifications.title"))
         .modifier(BackNavigation())
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Segna tutte come lette", systemImage: "checkmark.circle", action: markAll)
+                Button(L10n.text("notifications.readAll"), systemImage: "checkmark.circle", action: markAll)
                     .disabled(inbox.isMarkingRead || inbox.pages.isLoading || !hasUnread)
-                    .help("Segna tutte come lette")
+                    .help(L10n.text("notifications.readAll"))
             }
             ToolbarItem {
                 PostRefreshButton(isDisabled: inbox.pages.isLoading || inbox.isMarkingRead) { await load(true) }
@@ -182,7 +182,7 @@ struct NotificationRow: View {
                     Avatar(url: actor.personAvatar, size: 40)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Apri il profilo di \(actor.personName)")
+                .accessibilityLabel(L10n.text("profile.openNamed", actor.personName))
             } else {
                 Image(systemName: glyph)
                     .font(.system(size: 16, weight: .medium))
@@ -203,7 +203,7 @@ struct NotificationRow: View {
                         }
                         return .handled
                     })
-                    .accessibilityValue(read ? "Letta" : "Non letta")
+                    .accessibilityValue(read ? L10n.text("status.read") : L10n.text("status.unread"))
                     .font(.body)
                     .fixedSize(horizontal: false, vertical: true)
                 if let created = notification.notificationCreatedAt, let date = PostTimestamp.date(from: created) {
@@ -242,7 +242,7 @@ struct NotificationRow: View {
                     Color.clear.contentShape(shape)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(notification.notificationTarget == nil ? "Segna come letta" : "Apri dettaglio")
+                .accessibilityLabel(notification.notificationTarget == nil ? L10n.text("notifications.markRead") : L10n.text("action.details"))
             }
         }
     }

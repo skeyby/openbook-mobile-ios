@@ -66,7 +66,7 @@ public final class PostLikes {
         } catch {
             guard generation == sessionGeneration else { return }
             errors[post.id] = saved
-                ? "Mi piace aggiornato, ma il contatore non è disponibile. Riprova ad aggiornarlo."
+                ? L10n.text("post.likeNoCount")
                 : error.localizedDescription
         }
     }

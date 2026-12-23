@@ -114,7 +114,7 @@ private final class MessageTransport: URLProtocol, @unchecked Sendable {
         #expect(chat.canSend == (status != "deleted" && status != "inactive"))
         #expect(chat.conversationLastMessage == nil)
         if status == "deleted" {
-            #expect(person.personName == "Utente cancellato" && person.handle.isEmpty && person.personAvatar == nil)
+            #expect(person.personName == L10n.text("account.deleted") && person.handle.isEmpty && person.personAvatar == nil)
             #expect(person.personUsername.isEmpty && person.personDomain.isEmpty)
         } else {
             #expect(person.handle == "@old@example.org")
@@ -192,7 +192,7 @@ private final class MessageTransport: URLProtocol, @unchecked Sendable {
             _ = try await api("422").sendMessage("Ciao", to: .conversation(chatID), share: .person(id), credentials: credentials())
             Issue.record("Rejected share reported as delivered")
         } catch OpenBookError.http(422, let reason) {
-            #expect(reason.contains("non è stato inviato"))
+            #expect(reason == L10n.text("share.rejected"))
         }
     }
 
@@ -210,7 +210,7 @@ private final class MessageTransport: URLProtocol, @unchecked Sendable {
         #expect(plain.attachmentLabel == nil)
         json["messageContent"] = ""
         let removed = try JSONDecoder().decode(PrivateMessage.self, from: JSONSerialization.data(withJSONObject: json))
-        #expect(removed.attachmentLabel == "Contenuto non disponibile")
+        #expect(removed.attachmentLabel == L10n.text("content.unavailable"))
         #expect(throws: OpenBookError.self) { try JSONEncoder().encode(MessageShare.unavailable) }
     }
 

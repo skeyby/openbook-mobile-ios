@@ -85,7 +85,7 @@ public final class PersonFollows {
             guard session == generation else { return false }
             // Reconcile with GET before allowing another write, especially a pending remote PUT.
             states[id] = nil
-            errors[id] = "\(error.localizedDescription) Aggiorna lo stato prima di riprovare."
+            errors[id] = L10n.text("error.refreshStatus", error.localizedDescription)
             return false
         }
     }

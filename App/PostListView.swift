@@ -51,17 +51,17 @@ struct PostListView<Header: View, RefreshControl: View>: View {
                 if let title { Text(title) }
             } footer: {
                 if case .person = feed.source {
-                    Text("Per i profili remoti l’elenco può essere incompleto.")
+                    Text(L10n.text("posts.remoteHint"))
                 }
             }
             if feed.hashtagNotFound && canFollowMissingHashtag {
-                Text("Il feed di questo hashtag non è ancora disponibile.")
+                Text(L10n.text("tags.feedUnavailable"))
                     .foregroundStyle(.secondary)
             } else if let message = feed.errorMessage {
                 VStack(alignment: .leading, spacing: 12) {
                     Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
                     if !feed.needsRestart {
-                        Button("Riprova") {
+                        Button(L10n.text("action.retry")) {
                             Task {
                                 if case .feed = feed.source, !feed.timeline.hasLoaded { await refresh() }
                                 else { await load(reset: !feed.timeline.hasLoaded) }
@@ -69,20 +69,20 @@ struct PostListView<Header: View, RefreshControl: View>: View {
                         }
                     }
                     if feed.timeline.hasLoaded {
-                        Button("Ricarica dall’inizio") { Task { await refresh() } }
+                        Button(L10n.text("action.restart")) { Task { await refresh() } }
                             .disabled(feed.isLoading || isRefreshingHeader)
                     }
                 }.padding(.vertical, 8)
             } else if feed.timeline.hasLoaded && visiblePosts.isEmpty && !feed.timeline.hasNext {
-                Text("Nessun post da mostrare.").foregroundStyle(.secondary)
+                Text(L10n.text("posts.empty")).foregroundStyle(.secondary)
             }
             if feed.timeline.hasNext && feed.errorMessage == nil {
-                ProgressView("Altri post…").frame(maxWidth: .infinity)
+                ProgressView(L10n.text("posts.more")).frame(maxWidth: .infinity)
                     .task(id: feed.timeline.nextPage) { await load(reset: false) }
             } else if feed.isLoading {
-                HStack { Spacer(); ProgressView("Caricamento post…"); Spacer() }
+                HStack { Spacer(); ProgressView(L10n.text("posts.loading")); Spacer() }
             } else if feed.timeline.hasLoaded && !visiblePosts.isEmpty && feed.errorMessage == nil {
-                Text("Hai raggiunto la fine dei post disponibili.").font(.footnote).foregroundStyle(.secondary)
+                Text(L10n.text("posts.end")).font(.footnote).foregroundStyle(.secondary)
             }
         }
         .listStyle(.plain)
@@ -138,7 +138,7 @@ struct PostRefreshButton: View {
     let refresh: @MainActor () async -> Void
 
     var body: some View {
-        Button("Aggiorna", systemImage: "arrow.clockwise") { Task { await refresh() } }
+        Button(L10n.text("action.refresh"), systemImage: "arrow.clockwise") { Task { await refresh() } }
             .disabled(isDisabled)
     }
 }

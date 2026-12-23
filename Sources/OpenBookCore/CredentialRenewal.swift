@@ -5,7 +5,7 @@ public enum OAuthTokenError: Error, LocalizedError, Sendable {
     case invalidGrant, invalidClient, unauthorizedClient, authenticationRejected, reauthenticationRequired
 
     public var errorDescription: String? {
-        "Sessione scaduta o non più valida. Scollega l’istanza e accedi nuovamente."
+        L10n.text("auth.invalidSession")
     }
 }
 

@@ -8,7 +8,7 @@ public final class CommentFeed {
     public var canWrite: Bool { availability == .available }
     public var unavailableMessage: String? {
         availability == .unsupported
-            ? "Questa istanza non rende disponibili i commenti per questo post. Il server potrebbe non supportare ancora questa funzione."
+            ? L10n.text("comments.unsupported")
             : nil
     }
     public let postID: String

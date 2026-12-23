@@ -17,7 +17,7 @@ struct CommentRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if parentUnavailable || depth > 3 {
-                Text(parent.map { "In risposta a \($0.commentAuthor.personName)" } ?? "Risposta a un commento non caricato o non disponibile")
+                Text(parent.map { L10n.text("comment.inReplyTo", $0.commentAuthor.personName) } ?? L10n.text("comment.parentUnavailable"))
                     .font(.caption).foregroundStyle(.secondary)
             }
             HStack(alignment: .top) {
@@ -33,33 +33,33 @@ struct CommentRow: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(comment.commentAuthor.personName)
                 .accessibilityValue(comment.commentAuthor.handle)
-                .accessibilityHint(comment.commentAuthor.isDeleted ? "" : "Apre il profilo dell’autore")
+                .accessibilityHint(comment.commentAuthor.isDeleted ? "" : L10n.text("profile.opensAuthor"))
                 .disabled(comment.commentAuthor.isDeleted)
                 if comment.isOwned(by: store.currentPersonID) {
                     Menu {
-                        Button("Modifica", systemImage: "pencil", action: edit)
-                        Button("Elimina commento", systemImage: "trash", role: .destructive, action: delete)
+                        Button(L10n.text("action.edit"), systemImage: "pencil", action: edit)
+                        Button(L10n.text("comment.delete"), systemImage: "trash", role: .destructive, action: delete)
                     } label: { Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44) }
-                    .accessibilityLabel("Azioni sul tuo commento")
+                    .accessibilityLabel(L10n.text("comment.actions"))
                     .disabled(store.comments.pending.contains(comment.id.lowercased()))
                 }
             }
             HStack {
                 if let date = comment.publishedDate { PostDateText(date: date) }
-                if comment.commentEditedAt != nil { Text("Modificato") }
+                if comment.commentEditedAt != nil { Text(L10n.text("post.edited")) }
                 if depth > 0 {
-                    Text("Risposta").accessibilityLabel(parent.map { "Risposta a \($0.commentAuthor.personName), livello \(depth)" } ?? "Risposta, livello \(depth)")
+                    Text(L10n.text("comment.replyLabel")).accessibilityLabel(parent.map { L10n.text("comment.depthAuthor", $0.commentAuthor.personName, depth) } ?? L10n.text("comment.depth", depth))
                 }
             }.font(.caption).foregroundStyle(.secondary)
             MarkdownPostView(comment.commentContent, baseURL: comment.commentUri, emojis: comment.commentCustomEmojis)
             PostAttachmentsView(attachments: comment.commentAttachments ?? [], selection: $activeImage)
             HStack(spacing: 20) {
                 Label("\(comment.commentCounters.commentLikesCount)", systemImage: comment.commentMyInteractions.commentLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
-                    .accessibilityLabel("\(comment.commentCounters.commentLikesCount) Mi piace\(comment.commentMyInteractions.commentLiked ? ", incluso il tuo" : "")")
+                    .accessibilityLabel(comment.commentMyInteractions.commentLiked ? L10n.count("comment.likesIncludingYours", comment.commentCounters.commentLikesCount) : L10n.count("comment.likes", comment.commentCounters.commentLikesCount))
                 Label("\(comment.commentCounters.commentRepliesCount)", systemImage: "bubble")
-                    .accessibilityLabel("\(comment.commentCounters.commentRepliesCount) risposte dirette note")
+                    .accessibilityLabel(L10n.count("comment.replies", comment.commentCounters.commentRepliesCount))
                 Spacer(minLength: 0)
-                Button("Rispondi", systemImage: "arrowshape.turn.up.left", action: reply)
+                Button(L10n.text("comment.reply"), systemImage: "arrowshape.turn.up.left", action: reply)
                     .buttonStyle(.borderless)
                     .disabled(!canReply || store.comments.pending.contains(comment.id.lowercased()))
             }.font(.caption).foregroundStyle(.secondary)
@@ -97,61 +97,61 @@ struct CommentEditorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if case .create(let parentID, let name) = editor.mode {
-                        Text(parentID == nil ? "Commenta questo post" : "Risposta a \(name ?? "un commento")").font(.headline)
-                        Text("La visibilità è quella del post originale.").font(.footnote).foregroundStyle(.secondary)
+                        Text(parentID == nil ? L10n.text("comment.add") : name.map { L10n.text("comment.replyTo", $0) } ?? L10n.text("comment.replyGeneric")).font(.headline)
+                        Text(L10n.text("comment.visibility")).font(.footnote).foregroundStyle(.secondary)
                     }
                     if !allowsSaving {
-                        Text("I commenti non sono attualmente disponibili su questa istanza. La bozza è conservata.")
+                        Text(L10n.text("comment.unsupported"))
                             .font(.footnote).foregroundStyle(.secondary)
                     }
-                    if editor.isLoading { ProgressView("Caricamento commento…") }
+                    if editor.isLoading { ProgressView(L10n.text("comment.loading")) }
                     if !editor.isEditing || editor.original != nil {
                         TextEditor(text: $editor.content)
                             .frame(height: 240).padding(8)
                             .overlay(RoundedRectangle(cornerRadius: 10).stroke(.secondary.opacity(0.25)))
-                            .accessibilityLabel("Testo del commento")
+                            .accessibilityLabel(L10n.text("comment.body"))
                             .disabled(editor.isSaving || editor.isLoading)
-                        Text("Puoi usare Markdown e menzioni. Il limite del testo è stabilito dall’istanza.")
+                        Text(L10n.text("comment.hint"))
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     if let message = editor.errorMessage { Text(message).foregroundStyle(.red).textSelection(.enabled) }
                     if editor.uncertain {
-                        Button("Chiudi e controlla i commenti", action: checkComments)
-                        Button("Invia di nuovo") { confirmRetry = true }.disabled(!allowsSaving)
+                        Button(L10n.text("comment.check"), action: checkComments)
+                        Button(L10n.text("action.resend")) { confirmRetry = true }.disabled(!allowsSaving)
                     }
                     if editor.requiresReload {
-                        Button("Rileggi commento") {
+                        Button(L10n.text("comment.reload")) {
                             if editor.hasDraft { confirmReload = true }
                             else { Task { await load() } }
                         }.disabled(editor.isLoading || editor.isSaving)
                     }
-                    if editor.isSaving { ProgressView(editor.isEditing ? "Salvataggio…" : "Pubblicazione…") }
+                    if editor.isSaving { ProgressView(editor.isEditing ? L10n.text("status.saving") : L10n.text("status.publishing")) }
                 }.padding(20)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(editor.isEditing ? "Modifica commento" : "Nuovo commento")
+            .navigationTitle(editor.isEditing ? L10n.text("comment.edit") : L10n.text("comment.new"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annulla") {
+                    Button(L10n.text("action.cancel")) {
                         if editor.hasDraft { confirmDiscard = true } else { close() }
                     }.disabled(editor.isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(editor.isEditing ? "Salva" : "Pubblica") { save() }
+                    Button(editor.isEditing ? L10n.text("action.save") : L10n.text("composer.publish")) { save() }
                         .disabled(!allowsSaving || !editor.canSave)
                 }
             }
-            .confirmationDialog("Eliminare la bozza?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Elimina bozza", role: .destructive, action: close)
+            .confirmationDialog(L10n.text("draft.discardPrompt"), isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button(L10n.text("draft.discard"), role: .destructive, action: close)
             }
-            .confirmationDialog("Inviare di nuovo il commento?", isPresented: $confirmRetry, titleVisibility: .visible) {
-                Button("Pubblica di nuovo") { editor.allowAnotherAttempt(); save() }
-            } message: { Text("Se il primo invio è riuscito, verrà creato un commento duplicato.") }
-            .confirmationDialog("Rileggere e scartare le modifiche?", isPresented: $confirmReload, titleVisibility: .visible) {
-                Button("Rileggi e scarta", role: .destructive) { Task { await load() } }
+            .confirmationDialog(L10n.text("comment.resend"), isPresented: $confirmRetry, titleVisibility: .visible) {
+                Button(L10n.text("composer.republish")) { editor.allowAnotherAttempt(); save() }
+            } message: { Text(L10n.text("comment.duplicate")) }
+            .confirmationDialog(L10n.text("dialog.reloadDiscard"), isPresented: $confirmReload, titleVisibility: .visible) {
+                Button(L10n.text("action.reloadDiscard"), role: .destructive) { Task { await load() } }
             }
         }
         .interactiveDismissDisabled(editor.hasDraft || editor.isSaving)
