@@ -183,3 +183,107 @@ import Testing
         #expect(document.blocks[0].text.runs.allSatisfy { $0.imageURL == nil })
     }
 }
+
+@Suite struct MarkdownFormatTests {
+    @Test func socialLinksAndEmojiSurviveFormatting() throws {
+        let draft = MarkdownDraft([
+            .init("Ciao 🇫🇮 👩🏽‍💻 "), .init("#Helsinki", [.bold]), .init(" "),
+            .init("@alex@example.org", [.italic]), .init(" "), .init(":wave:", [.strike])
+        ])
+        let doc = PostMarkdown(draft.markdown)
+        let text = try #require(doc.blocks.first?.text)
+        #expect(String(text.characters) == "Ciao 🇫🇮 👩🏽‍💻 #Helsinki @alex@example.org :wave:")
+        let tag = try #require(PostHashtag("Helsinki"))
+        #expect(Set(doc.destinations.values) == [.hashtag(tag), .mention(PostMention(username: "alex", domain: "example.org"))])
+        let wave = try #require(URL(string: "https://example.org/wave.png"))
+        #expect(CustomEmoji.imageURLs(in: CustomEmoji.parts(in: text, emojis: [":wave:": wave])) == [wave])
+    }
+
+    @Test func styledUnderscoresPreserveIdentityAndEmoji() throws {
+        let source = "@_alex_@example.org #open_book :_wave_: :wave_hi:"
+        let draft = MarkdownDraft([.init(source, [.bold])])
+        #expect(draft.markdown.contains("#open_book :"))
+        #expect(draft.markdown.contains(":wave_hi:"))
+        let doc = PostMarkdown(draft.markdown)
+        let text = try #require(doc.blocks.first?.text)
+        #expect(String(text.characters) == source)
+        #expect(doc.destinations.values.contains(.mention(PostMention(username: "_alex_", domain: "example.org"))))
+        let wave = try #require(URL(string: "https://example.org/wave.png"))
+        let parts = CustomEmoji.parts(in: text, emojis: [":_wave_:": wave])
+        #expect(CustomEmoji.imageURLs(in: parts) == [wave])
+    }
+
+    @Test func codePreservesBackticksAndExcludesSocialLinks() throws {
+        let source = "`a` + `` @alex@example.org #tag :wave:`"
+        let doc = PostMarkdown(MarkdownDraft([.init(source, [.code])]).markdown)
+        let text = try #require(doc.blocks.first?.text)
+        #expect(String(text.characters) == source)
+        #expect(text.runs.first?.inlinePresentationIntent?.contains(.code) == true)
+        #expect(doc.destinations.isEmpty)
+    }
+
+    @Test func combinedStylesAndWhitespace() {
+        let draft = MarkdownDraft([
+            .init("  così ", [.bold]), .init("anche", [.bold, .italic]),
+            .init(" qui\n\n👋  ", [.bold]), .init("[link](https://example.org)")
+        ])
+        #expect(draft.markdown == "  **così *anche* qui**\n\n**👋**  [link](https://example.org)")
+        #expect(PostMarkdown(draft.markdown).blocks.map { String($0.text.characters) } == ["così anche qui", "👋  link"])
+    }
+
+    @Test func overlappingStylesKeepAllCharacters() {
+        let draft = MarkdownDraft([.init("uno ", [.bold]), .init("due", [.italic, .bold]), .init(" tre", [.italic])])
+        #expect(PostMarkdown(draft.markdown).blocks.map { String($0.text.characters) } == ["uno due tre"])
+    }
+
+    @Test func adjacentOverlappingStylesRoundTrip() throws {
+        for (outer, inner) in [(MarkdownFormat.bold, MarkdownFormat.italic), (.italic, .bold)] {
+            let draft = MarkdownDraft([.init("a", [outer]), .init("b", [outer, inner]), .init("c", [inner])])
+            let text = try #require(PostMarkdown(draft.markdown).blocks.first?.text)
+            #expect(String(text.characters) == "abc")
+            let both: InlinePresentationIntent = [.stronglyEmphasized, .emphasized]
+            #expect(text.runs.contains { $0.inlinePresentationIntent == both })
+        }
+    }
+
+    @Test func styleChangesInsideWordsPreserveTextAndEveryStyle() throws {
+        let formats: [(MarkdownFormat, InlinePresentationIntent)] = [
+            (.bold, .stronglyEmphasized), (.italic, .emphasized), (.strike, .strikethrough), (.code, .code)
+        ]
+        var cases: [(Set<MarkdownFormat>, InlinePresentationIntent)] = [([], [])]
+        for (format, intent) in formats {
+            cases += cases.map { ($0.0.union([format]), $0.1.union(intent)) }
+        }
+        for (outer, outerIntent) in cases {
+            for (inner, innerIntent) in cases {
+                let draft = MarkdownDraft([.init("a", outer), .init("b", inner), .init("c", outer)])
+                let text = try #require(PostMarkdown(draft.markdown).blocks.first?.text)
+                #expect(String(text.characters) == "abc", "Source: \(draft.markdown)")
+                let actual = text.runs.flatMap { run in
+                    Array(repeating: run.inlinePresentationIntent ?? [], count: text[run.range].characters.count)
+                }
+                #expect(actual == [outerIntent, innerIntent, outerIntent], "Source: \(draft.markdown)")
+            }
+        }
+    }
+
+    @Test func pastedMarkdownAndLineEndingsArePreserved() {
+        let source = "> 📷 [OpenBook](https://example.org/a_b)\r\n\r\n- #tag @anna@example.org :hello_world:"
+        #expect(MarkdownDraft([.init(source)]).markdown.utf8.elementsEqual(source.utf8))
+    }
+
+    @MainActor @Test func draftAndWireRepresentationAreIndependent() throws {
+        let composer = PostComposer()
+        let draft = MarkdownDraft([.init("Caffè "), .init("a*b 👩🏽‍💻", [.bold])])
+        composer.setDraft(draft)
+        let id = UUID()
+        let post = try NewPost(content: composer.content, visibility: .public, quotedPostID: id)
+        let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(post)) as? [String: Any])
+        #expect(json["postContent"] as? String == "Caffè **a\\*b 👩🏽‍💻**")
+        #expect(json["postQuotedPostId"] as? String == id.uuidString.lowercased())
+        #expect(composer.draft == draft)
+        composer.reset()
+        #expect(composer.draft.runs.isEmpty)
+        #expect(!composer.hasDraft)
+    }
+}

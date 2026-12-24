@@ -68,7 +68,15 @@ private final class NotificationProtocol: URLProtocol, @unchecked Sendable {
             let fixture = Bundle.module.url(forResource: "notifications", withExtension: "json", subdirectory: "Fixtures")!
             let path = mode == "foreign" ? "https://elsewhere.example\(inboxPath)" : ""
             let examples = try JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as! [Any]
-            return (200, try JSONSerialization.data(withJSONObject: Array(examples.prefix(1))), ["Link": "<\(path)?limit=20&after=\(notificationID)>; rel=\"next\""])
+            var page = Array(examples.prefix(1))
+            var headers = ["Link": "<\(path)?limit=20&after=\(notificationID)>; rel=\"next\""]
+            if mode == "localized", var item = page.first as? [String: Any] {
+                headers["Content-Language"] = "fi"
+                headers["Vary"] = "Authorization, Accept-Language"
+                item["notificationMessage"] = "Alex kommentoi julkaisuasi."
+                page[0] = item
+            }
+            return (200, try JSONSerialization.data(withJSONObject: page), headers)
         }
         return (404, Data(), [:])
     }
@@ -105,6 +113,16 @@ private final class NotificationProtocol: URLProtocol, @unchecked Sendable {
         #expect(item.notificationTarget == .post(notificationPost, commentID: notificationComment))
         let next = try #require(first.next)
         let last = try await api.notifications(next: next, credentials: auth)
+        #expect(last.items.isEmpty && last.next == nil)
+    }
+
+    @Test func serverLanguageDoesNotOverrideAppLanguageOrPagination() async throws {
+        let auth = try credentials()
+        let client = api("localized")
+        let first = try await client.notifications(credentials: auth)
+        #expect(first.items.first?.notificationMessage == "Alex kommentoi julkaisuasi.")
+        let next = try #require(first.next)
+        let last = try await client.notifications(next: next, credentials: auth)
         #expect(last.items.isEmpty && last.next == nil)
     }
 

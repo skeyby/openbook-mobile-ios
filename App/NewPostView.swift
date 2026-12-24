@@ -11,7 +11,8 @@ struct NewPostView: View {
     @State private var locationRequest = PostLocationRequest()
     @State private var confirmDiscard = false
     @State private var confirmRetry = false
-    @FocusState private var editing: Bool
+    @State private var showSubmissionDetail = false
+    @StateObject private var input = MarkdownInputController()
     #if os(macOS)
     @ScaledMetric(relativeTo: .body) private var editorHeight = 200
     #else
@@ -20,37 +21,46 @@ struct NewPostView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    editor
-                    if composer.quotedPost != nil {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Label(L10n.text("quote.title"), systemImage: "quote.bubble").font(.subheadline.weight(.medium))
-                                Spacer()
-                                Button(L10n.text("quote.remove"), systemImage: "xmark.circle.fill") { composer.setQuote(nil) }
-                                    .labelStyle(.iconOnly)
-                                    .foregroundStyle(.secondary)
-                                    .frame(minWidth: 44, minHeight: 44)
-                                    .disabled(composer.isBusy || composer.uncertain)
-                            }
-                            if let original = currentQuote {
-                                QuotedPostCard(post: original, interactive: false)
-                                Text(L10n.text("quote.legacy"))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            } else {
-                                Text(L10n.text("quote.missing"))
-                                    .font(.footnote).foregroundStyle(.secondary)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        if composer.uncertain { unconfirmedNotice }
+                        editor
+                        if composer.quotedPost != nil {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Label(L10n.text("quote.title"), systemImage: "quote.bubble").font(.subheadline.weight(.medium))
+                                    Spacer()
+                                    Button(L10n.text("quote.remove"), systemImage: "xmark.circle.fill") { composer.setQuote(nil) }
+                                        .labelStyle(.iconOnly)
+                                        .foregroundStyle(.secondary)
+                                        .frame(minWidth: 44, minHeight: 44)
+                                        .disabled(composer.isBusy || composer.uncertain)
+                                }
+                                if let original = currentQuote {
+                                    QuotedPostCard(post: original, interactive: false)
+                                    Text(L10n.text("quote.legacy"))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                } else {
+                                    Text(L10n.text("quote.missing"))
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                }
                             }
                         }
+                        submissionStatus
+                        PostMediaPickerView(composer: composer)
+                        Divider()
+                        locationControl
+                            .font(.subheadline)
                     }
-                    submissionStatus
-                    PostMediaPickerView(composer: composer)
-                    postSettings
+                    .padding(20)
+                    .id("composerTop")
+                    .frame(maxWidth: 620)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(20)
-                .frame(maxWidth: 620)
-                .frame(maxWidth: .infinity)
+                .onChange(of: composer.uncertain) { _, uncertain in
+                    if uncertain { proxy.scrollTo("composerTop", anchor: .top) }
+                }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(composer.quotedPost == nil ? L10n.text("composer.new") : L10n.text("quote.action"))
@@ -85,11 +95,19 @@ struct NewPostView: View {
                 }
             } message: { Text(L10n.text("composer.duplicate")) }
         }
-        .interactiveDismissDisabled(composer.hasDraft || composer.isBusy)
+        .disabled(submitTask != nil)
+        .allowsHitTesting(submitTask == nil)
+        .accessibilityHidden(submitTask != nil)
+        .overlay {
+            if let submitTask {
+                PublicationOverlay(upload: composer.uploadProgress) { submitTask.cancel() }
+            }
+        }
+        .interactiveDismissDisabled(submitTask != nil || composer.hasDraft || composer.isBusy)
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 540)
         #endif
-        .onAppear { editing = true }
+        .task { if !composer.uncertain { input.focus() } }
         .onChange(of: store.instanceMetadata?.instanceUploadLimits, initial: true) { _, limits in
             composer.setUploadLimits(limits)
         }
@@ -107,104 +125,179 @@ struct NewPostView: View {
     private var unavailableQuote: Bool { composer.quotedPost != nil && currentQuote == nil }
 
     private var editor: some View {
-        TextEditor(text: $composer.content)
-            .font(.body)
-            .scrollContentBackground(.hidden)
-            .focused($editing)
-            .overlay(alignment: .topLeading) {
-                if composer.content.isEmpty {
-                    Text(composer.quotedPost == nil ? L10n.text("composer.placeholder") : L10n.text("composer.addComment"))
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .padding(.leading, 5)
-                        #if os(iOS)
-                        .padding(.top, 8)
-                        #endif
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+        VStack(spacing: 4) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) {
+                    formattingButtons
+                    Spacer(minLength: 0)
+                    visibilityPicker
+                }
+                VStack(alignment: .trailing, spacing: 0) {
+                    visibilityPicker
+                    formattingButtons.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(12)
-            .frame(height: editorHeight, alignment: .top)
-            .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 14))
-            .overlay {
-                RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(.primary.opacity(0.08), lineWidth: 1)
-                    .allowsHitTesting(false)
+            MarkdownInput(composer: composer, controller: input)
+                .overlay(alignment: .topLeading) {
+                    if composer.content.isEmpty {
+                        Text(composer.quotedPost == nil ? L10n.text("composer.placeholder") : L10n.text("composer.addComment"))
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .padding(.leading, 5)
+                            #if os(iOS)
+                            .padding(.top, 8)
+                            #endif
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .padding(12)
+                .frame(height: editorHeight, alignment: .top)
+                .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 14))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14)
+                        .strokeBorder(.primary.opacity(0.08), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+                .accessibilityLabel(L10n.text("composer.body"))
+        }
+        .disabled(composer.isBusy)
+    }
+
+    private var unconfirmedNotice: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .accessibilityHidden(true)
+                Text(L10n.text("composer.pendingTitle"))
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                if let error = composer.errorMessage {
+                    Button { showSubmissionDetail = true } label: {
+                        Image(systemName: "info.circle")
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .padding(-12)
+                    .accessibilityLabel(L10n.text("action.details"))
+                    .help(L10n.text("action.details"))
+                    .alert(L10n.text("composer.pendingTitle"), isPresented: $showSubmissionDetail) {
+                        Button(L10n.text("dialog.ok"), role: .cancel) {}
+                    } message: { Text(error) }
+                }
             }
-            .accessibilityLabel(L10n.text("composer.body"))
-            .disabled(composer.isBusy)
+            Text(L10n.text("composer.pendingHint"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { recoveryActions }
+                VStack(alignment: .leading, spacing: 10) { recoveryActions }
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.top, 4)
+        }
+        .padding(16)
+        .background(.orange.opacity(0.075), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    @ViewBuilder
+    private var recoveryActions: some View {
+        Button(L10n.text("composer.check"), action: checkTimeline)
+            .buttonStyle(.borderedProminent)
+        Button(unavailableQuote ? L10n.text("draft.edit") : L10n.text("action.resend")) { confirmRetry = true }
+            .buttonStyle(.bordered)
     }
 
     @ViewBuilder
     private var submissionStatus: some View {
-        let preflightError = composer.preflightError
-        let error = composer.errorMessage
-        if preflightError != nil || error != nil || composer.uncertain || composer.isSubmitting {
-            VStack(alignment: .leading, spacing: 8) {
-                if let preflightError {
-                    Label(preflightError, systemImage: "exclamationmark.circle")
-                        .foregroundStyle(.red)
-                }
-                if let error, error != preflightError {
-                    Label(error, systemImage: "exclamationmark.circle")
-                        .foregroundStyle(.red)
-                        .textSelection(.enabled)
-                }
-                if composer.uncertain {
-                    Button(L10n.text("composer.check"), action: checkTimeline)
-                    Button(unavailableQuote ? L10n.text("draft.edit") : L10n.text("action.resend")) { confirmRetry = true }
-                }
-                if composer.isSubmitting {
-                    ProgressView(composer.attachments.isEmpty ? L10n.text("status.publishing") : L10n.text("composer.uploading"))
-                    Button(L10n.text("composer.stop")) { submitTask?.cancel() }
+        let preflight = composer.preflightError
+        let error = composer.uncertain ? nil : composer.errorMessage
+        if preflight != nil || error != nil {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .foregroundStyle(.red)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 6) {
+                    if let preflight { Text(preflight) }
+                    if let error, error != preflight { Text(error).textSelection(.enabled) }
                 }
             }
-            .font(.footnote)
+            .font(.subheadline)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
-            .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 14))
+            .padding(14)
+            .background(.red.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
         }
     }
 
-    private var postSettings: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(L10n.text("composer.settings"))
-                .font(.subheadline.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 10) {
-                ViewThatFits(in: .horizontal) {
-                    HStack {
-                        Label(L10n.text("field.visibility"), systemImage: "eye")
-                            .fixedSize(horizontal: true, vertical: false)
-                            .accessibilityHidden(true)
-                        Spacer()
-                        visibilityPicker
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label(L10n.text("field.visibility"), systemImage: "eye")
-                            .accessibilityHidden(true)
-                        visibilityPicker
-                    }
-                }
-                Divider()
-                locationControl
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 14))
+    private var formattingButtons: some View {
+        HStack(spacing: 0) {
+            formatButton(.bold, "bold", L10n.text("markdown.bold"))
+            formatButton(.italic, "italic", L10n.text("markdown.italic"))
+            formatButton(.strike, "strikethrough", L10n.text("markdown.strike"))
+            formatButton(.code, "chevron.left.forwardslash.chevron.right", L10n.text("markdown.code"))
         }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+    }
+
+    private func formatButton(_ format: MarkdownFormat, _ icon: String, _ title: String) -> some View {
+        Button { input.apply(format) } label: {
+            Image(systemName: icon)
+                .font(.subheadline.weight(.medium))
+                #if os(iOS)
+                .frame(minWidth: 44, minHeight: 44)
+                #else
+                .frame(minWidth: 34, minHeight: 32)
+                #endif
+                .contentShape(Rectangle())
+        }
+        .foregroundStyle(input.active.contains(format) ? Color.accentColor : Color.secondary)
+        .accessibilityAddTraits(input.active.contains(format) ? .isSelected : [])
+        .accessibilityLabel(title)
+        .help(title)
     }
 
     private var visibilityPicker: some View {
-        Picker(L10n.text("field.visibility"), selection: $composer.visibility) {
-            ForEach(PostVisibility.allCases) { visibility in
-                Text(visibility.title).tag(visibility)
+        Menu {
+            Picker(L10n.text("field.visibility"), selection: $composer.visibility) {
+                ForEach(PostVisibility.allCases) { visibility in
+                    Text(visibility.title).tag(visibility)
+                }
             }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: visibilityIcon)
+                Text(composer.visibility.title)
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            }
+            .font(.footnote.weight(.medium))
+            .fixedSize(horizontal: true, vertical: false)
+            #if os(iOS)
+            .frame(minHeight: 44)
+            #else
+            .frame(minHeight: 32)
+            #endif
+            .contentShape(Rectangle())
         }
-        .labelsHidden()
-        .pickerStyle(.menu)
-        .disabled(composer.isBusy)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(L10n.text("field.visibility"))
+        .accessibilityValue(composer.visibility.title)
+    }
+
+    private var visibilityIcon: String {
+        switch composer.visibility {
+        case .public: "globe"
+        case .unlisted: "eye.slash"
+        case .followers: "person.2"
+        }
     }
 
     private var locationControl: some View {
@@ -232,7 +325,7 @@ struct NewPostView: View {
             composer.setLocation(nil)
             return
         }
-        editing = false
+        input.blur()
         let session = store.sessionRevision
         locationRequest.start { coordinates in
             if session == store.sessionRevision { composer.setLocation(coordinates) }
@@ -241,7 +334,7 @@ struct NewPostView: View {
 
     private func publish() {
         guard submitTask == nil, !locationRequest.isPending, !unavailableQuote, composer.canSubmit else { return }
-        editing = false
+        input.blur()
         let session = store.sessionRevision
         submitTask = Task {
             defer { submitTask = nil }
@@ -250,5 +343,73 @@ struct NewPostView: View {
                 published(result)
             }
         }
+    }
+}
+
+private struct PublicationOverlay: View {
+    let upload: PostUploadProgress?
+    let stop: () -> Void
+    @State private var visible = false
+    @State private var stopping = false
+
+    var body: some View {
+        ZStack {
+            if visible {
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .opacity(0.82)
+                    .overlay(Color.black.opacity(0.12))
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+                ViewThatFits(in: .vertical) {
+                    panel
+                    ScrollView { panel.frame(maxWidth: .infinity) }
+                }
+                .padding(20)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .accessibilityAddTraits(.isModal)
+        .task {
+            do {
+                try await Task.sleep(for: .milliseconds(300))
+                visible = true
+            } catch { return }
+        }
+    }
+
+    private var panel: some View {
+        VStack(spacing: 18) {
+            if let percent = upload?.percent, percent < 100 {
+                Text(L10n.text("composer.uploading"))
+                    .font(.headline)
+                HStack(spacing: 12) {
+                    ProgressView(value: Double(percent), total: 100)
+                        .progressViewStyle(.linear)
+                        .accessibilityHidden(true)
+                    Text((Double(percent) / 100).formatted(.percent.precision(.fractionLength(0))))
+                        .font(.subheadline.monospacedDigit().weight(.medium))
+                        .fixedSize()
+                }
+            } else {
+                ProgressView()
+                    .controlSize(.large)
+                    .accessibilityHidden(true)
+                Text(upload != nil && upload?.percent == nil ? L10n.text("attachments.preparing") : L10n.text("status.publishing"))
+                    .font(.headline)
+            }
+            Button(L10n.text("composer.stop")) {
+                stopping = true
+                stop()
+            }
+            .buttonStyle(.bordered)
+            .disabled(stopping)
+        }
+        .multilineTextAlignment(.center)
+        .padding(24)
+        .frame(maxWidth: 300)
+        .background(.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
     }
 }

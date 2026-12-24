@@ -341,6 +341,7 @@ private final class CreationProtocol: URLProtocol, @unchecked Sendable {
         #expect(await composer.submit { credentials } == nil)
         #expect(CreationBackend.shared.state(key).requests == 1)
         composer.allowAnotherAttempt()
+        #expect(composer.errorMessage == nil)
         #expect(composer.canSubmit)
     }
 

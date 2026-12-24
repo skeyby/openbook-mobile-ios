@@ -84,6 +84,41 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         })
     }
 
+    @Test func progressWaitsForTheLastByteAndIgnoresLateCallbacks() {
+        let upload = PostUploadProgress()
+        #expect(upload.percent == nil)
+        upload.record(sent: 0, total: 1024)
+        #expect(upload.percent == 0)
+        upload.record(sent: 512, total: 1024)
+        upload.record(sent: 200, total: 1024)
+        #expect(upload.percent == 50)
+        upload.record(sent: 1023, total: 1024)
+        #expect(upload.percent == 99)
+        upload.record(sent: 1024, total: 1024)
+        #expect(upload.percent == 100)
+    }
+
+    @Test func cancelledPreparationPreservesDraftAndIsolatesRetryProgress() async throws {
+        let (_, api, auth) = try setup()
+        let composer = PostComposer(api: api)
+        composer.setUploadLimits(mediaTestLimits)
+        composer.add(try attachment())
+        var previous: PostUploadProgress?
+        _ = await composer.submit(refreshLimits: {
+            previous = composer.uploadProgress
+            throw CancellationError()
+        }, credentials: { auth })
+        let first = try #require(previous)
+        #expect(composer.errorMessage == nil && !composer.uncertain)
+        #expect(composer.uploadProgress == nil && composer.canSubmit && composer.hasDraft)
+        let result = await composer.submit(refreshLimits: {
+            first.record(sent: 10, total: 10)
+            #expect(composer.uploadProgress != nil && composer.uploadProgress?.percent == nil)
+            return mediaTestLimits
+        }, credentials: { auth })
+        #expect(result != nil && composer.uploadProgress == nil && !composer.isSubmitting)
+    }
+
     @Test func multipartMapsFilesInOrderAndPostPartHasNoFilename() throws {
         let files = [try attachment("first-file", alt: "Foto 👋\nSeconda riga"), try attachment("second-file", mime: "video/mp4")]
         var body: MultipartPost? = try MultipartPost(draft: draft(files, content: "  Testo\n"), files: files)

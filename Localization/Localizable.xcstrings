@@ -4435,19 +4435,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Close and check timeline"
+            "value" : "Check timeline"
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sulje ja tarkista aikajana"
+            "value" : "Tarkista aikajana"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chiudi e controlla la timeline"
+            "value" : "Controlla la timeline"
           }
         }
       }
@@ -4682,25 +4682,48 @@
         }
       }
     },
-    "composer.settings" : {
+    "composer.pendingHint" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Post settings"
+            "value" : "Your post may already be online. Your draft is still here."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Julkaisun asetukset"
+            "value" : "Julkaisu saattaa jo näkyä aikajanalla. Luonnos säilyy täällä."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostazioni del post"
+            "value" : "Il post potrebbe essere già online. La bozza resta qui."
+          }
+        }
+      }
+    },
+    "composer.pendingTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publication unconfirmed"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Julkaisua ei vahvistettu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invio non confermato"
           }
         }
       }
@@ -4803,19 +4826,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uploading attachments and sending…"
+            "value" : "Uploading attachments…"
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ladataan liitteitä ja lähetetään…"
+            "value" : "Ladataan liitteitä…"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Caricamento allegati e invio…"
+            "value" : "Caricamento allegati…"
           }
         }
       }
@@ -6771,6 +6794,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il tuo OpenBook,\nsempre con te."
+          }
+        }
+      }
+    },
+    "markdown.bold" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bold"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lihavointi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grassetto"
+          }
+        }
+      }
+    },
+    "markdown.code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inline code"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rivinsisäinen koodi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codice in linea"
+          }
+        }
+      }
+    },
+    "markdown.italic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Italic"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kursivointi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corsivo"
+          }
+        }
+      }
+    },
+    "markdown.strike" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strikethrough"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yliviivaus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barrato"
           }
         }
       }

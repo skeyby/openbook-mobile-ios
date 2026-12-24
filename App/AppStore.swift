@@ -155,6 +155,7 @@ final class AppStore: ObservableObject {
         do { return try await fetchInstanceMetadata().instanceUploadLimits }
         catch is CancellationError { throw CancellationError() }
         catch {
+            try Task.checkCancellation()
             throw OpenBookError.message(L10n.text("attachments.refreshFailed", error.localizedDescription))
         }
     }

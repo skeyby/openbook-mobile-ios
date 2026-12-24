@@ -4,6 +4,8 @@ La fonte autorevole è il documento OpenAPI upstream. La revisione verificata da
 
 Le API restano sperimentali; verificare che l’istanza scelta le esponga.
 
+Le richieste includono `Accept-Language` con la lingua dell’app. Le risposte possono indicare la lingua scelta tramite `Content-Language` e distinguere le rappresentazioni con `Vary: Authorization, Accept-Language`. Il client accetta anche risposte prive di questi header.
+
 ## Funzionalità dell’app
 
 Tutti i percorsi REST sotto `/rest/v1`; OAuth e discovery alla radice.

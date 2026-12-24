@@ -32,6 +32,7 @@ struct PostMediaPickerView: View {
     #if os(iOS)
     @State private var selection: [PhotosPickerItem] = []
     #endif
+    @State private var showLimits = false
     @State private var isPickingFiles = false
     @State private var importError: String?
     @State private var importTask: Task<Void, Never>?
@@ -67,12 +68,32 @@ struct PostMediaPickerView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(spacing: 4) {
                 Text(L10n.text("attachments.title"))
                     .font(.subheadline.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
-                Spacer()
                 if let limits = composer.uploadLimits, limits.allowsMedia {
+                    Button { showLimits = true } label: {
+                        Image(systemName: "info.circle")
+                            .font(.subheadline)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(L10n.text("attachments.limits"))
+                    .help(L10n.text("attachments.limits"))
+                    .popover(isPresented: $showLimits) {
+                        ViewThatFits(in: .vertical) {
+                            limitsPanel(limits)
+                            ScrollView { limitsPanel(limits) }
+                        }
+                        .frame(idealWidth: 320, maxWidth: 340, maxHeight: 340)
+                        #if os(iOS)
+                        .presentationCompactAdaptation(.popover)
+                        #endif
+                    }
+                    Spacer()
                     Text(L10n.text("attachments.counter", composer.attachments.count, limits.maxAttachmentsPerPost))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -81,14 +102,12 @@ struct PostMediaPickerView: View {
             }
             if let limits = composer.uploadLimits, limits.allowsMedia {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { pickerButtons }
-                        .fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 8) { pickerButtons }
+                    HStack(spacing: 10) { pickerButtons }
+                    VStack(spacing: 8) { pickerButtons }
                 }
+                .font(.subheadline.weight(.medium))
                 .buttonStyle(.bordered)
-                #if os(iOS)
-                .controlSize(.large)
-                #endif
+                .buttonBorderShape(.roundedRectangle(radius: 12))
                 .disabled(!canAdd)
             } else if store.instanceMetadataError != nil {
                 Text(L10n.text("attachments.checkFailed"))
@@ -117,13 +136,6 @@ struct PostMediaPickerView: View {
             ForEach(Array(composer.attachments.enumerated()), id: \.element.id) { index, attachment in
                 attachmentRow(attachment, at: index)
             }
-            if let limits = composer.uploadLimits, limits.allowsMedia {
-                DisclosureGroup(L10n.text("attachments.limits")) {
-                    uploadDetails(limits)
-                        .padding(.top, 6)
-                }
-                .font(.footnote)
-            }
         }
         .fileImporter(isPresented: $isPickingFiles, allowedContentTypes: fileTypes, allowsMultipleSelection: true,
                       onCompletion: importFiles)
@@ -149,7 +161,7 @@ struct PostMediaPickerView: View {
         let title = pickerTitle
         PhotosPicker(selection: $selection, maxSelectionCount: max(1, remaining), selectionBehavior: .ordered,
                      matching: filter, preferredItemEncoding: .compatible) {
-            Label(title, systemImage: "photo.on.rectangle")
+            Self.pickerLabel(title, icon: "photo.on.rectangle")
         }
         #endif
         if !fileTypes.isEmpty {
@@ -157,12 +169,36 @@ struct PostMediaPickerView: View {
                 isPickingFiles = true
             } label: {
                 #if os(iOS)
-                Label(L10n.text("attachments.audio"), systemImage: "waveform")
+                Self.pickerLabel(L10n.text("media.audio"), icon: "waveform")
+                    .accessibilityLabel(L10n.text("attachments.audio"))
                 #else
-                Label(L10n.text("attachments.add"), systemImage: "paperclip")
+                Self.pickerLabel(L10n.text("attachments.add"), icon: "paperclip")
                 #endif
             }
         }
+    }
+
+    nonisolated private static func pickerLabel(_ title: String, icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .labelStyle(.titleAndIcon)
+            .frame(maxWidth: .infinity, minHeight: 30)
+    }
+
+    private func limitsPanel(_ limits: InstanceUploadLimits) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(L10n.text("attachments.limits")).font(.headline)
+                Spacer()
+                Button(L10n.text("action.done")) { showLimits = false }
+            }
+            uploadDetails(limits)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Button(L10n.text("attachments.refreshLimits"), action: reloadLimits)
+                .font(.subheadline.weight(.medium))
+                .disabled(composer.isBusy)
+        }
+        .padding()
     }
 
     private func uploadDetails(_ limits: InstanceUploadLimits) -> some View {
@@ -185,10 +221,7 @@ struct PostMediaPickerView: View {
             if store.instanceMetadataError != nil {
                 Text(L10n.text("attachments.stale"))
             }
-            Button(L10n.text("attachments.refreshLimits"), action: reloadLimits)
-                .disabled(composer.isBusy)
         }
-        .foregroundStyle(.secondary)
     }
 
     private func attachmentRow(_ attachment: DraftAttachment, at index: Int) -> some View {

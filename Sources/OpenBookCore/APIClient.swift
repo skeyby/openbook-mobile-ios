@@ -2,6 +2,17 @@ import Foundation
 
 // Credential-bearing calls never follow redirects to another destination.
 private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    private let sent: (@Sendable (Int64) -> Void)?
+
+    init(sent: (@Sendable (Int64) -> Void)? = nil) {
+        self.sent = sent
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+                    totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        sent?(totalBytesSent)
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
         completionHandler(nil)
@@ -321,10 +332,12 @@ public struct APIClient: Sendable {
         }
     }
 
-    public func createPost(_ draft: NewPost, files: [DraftAttachment] = [], limits: InstanceUploadLimits? = nil, credentials: Credentials) async throws -> PostCreation {
+    public func createPost(_ draft: NewPost, files: [DraftAttachment] = [], limits: InstanceUploadLimits? = nil,
+                           credentials: Credentials, progress: PostUploadProgress? = nil) async throws -> PostCreation {
         var request = authorizedRequest(path: "/rest/v1/posts", credentials: credentials)
         request.httpMethod = "POST"
         let multipart: MultipartPost?
+        var uploadDelegate: NoRedirects?
         if files.isEmpty {
             guard draft.postAttachments == nil else { throw OpenBookError.message(L10n.text("attachments.filesRequired")) }
             multipart = nil
@@ -346,13 +359,20 @@ public struct APIClient: Sendable {
                 throw OpenBookError.message(L10n.text("attachment.changed"))
             }
             try limits.validate(requestBytes: Int64(actualBytes))
+            if let progress {
+                // Use the verified multipart size even when URLSession reports an unknown length.
+                await progress.record(sent: 0, total: plannedBytes)
+                uploadDelegate = NoRedirects { sent in
+                    Task { @MainActor in progress.record(sent: sent, total: plannedBytes) }
+                }
+            }
             request.setValue(body.contentType, forHTTPHeaderField: "Content-Type")
             request.timeoutInterval = 120
         }
         try Task.checkCancellation()
         do {
             // Keep the body owner alive until URLSession has finished reading the file.
-            let (data, response) = try await response(request, uploadFile: multipart?.url,
+            let (data, response) = try await response(request, uploadFile: multipart?.url, uploadDelegate: uploadDelegate,
                                                        validation: draft.postAttributes != nil ? .locationPublication : .standard)
             withExtendedLifetime(multipart) { }
             if response.statusCode == 201 { return PostCreation(post: try? JSONDecoder().decode(Post.self, from: data)) }
@@ -804,7 +824,7 @@ public struct APIClient: Sendable {
         catch { throw OpenBookError.message(L10n.text("server.schema")) }
     }
 
-    private func response(_ input: URLRequest, tokenExchange: Bool = false, uploadFile: URL? = nil,
+    private func response(_ input: URLRequest, tokenExchange: Bool = false, uploadFile: URL? = nil, uploadDelegate: NoRedirects? = nil,
                           validation: ValidationContext = .standard) async throws -> (Data, HTTPURLResponse) {
         var request = input
         request.setValue("application/json, application/problem+json", forHTTPHeaderField: "Accept")
@@ -812,7 +832,7 @@ public struct APIClient: Sendable {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let data: Data
         let rawResponse: URLResponse
-        if let uploadFile { (data, rawResponse) = try await session.upload(for: request, fromFile: uploadFile) }
+        if let uploadFile { (data, rawResponse) = try await session.upload(for: request, fromFile: uploadFile, delegate: uploadDelegate) }
         else { (data, rawResponse) = try await session.data(for: request) }
         guard let response = rawResponse as? HTTPURLResponse else { throw OpenBookError.message(L10n.text("server.invalid")) }
         guard (200..<300).contains(response.statusCode) else {

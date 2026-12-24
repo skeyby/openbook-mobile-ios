@@ -68,9 +68,33 @@ public enum PostCreationError: LocalizedError, Sendable {
     }
 }
 
+/// One instance per submission so late delegate callbacks cannot affect a retry.
+@MainActor @Observable
+public final class PostUploadProgress {
+    /// nil while preparing, 100 while waiting for server confirmation.
+    public private(set) var percent: Int?
+
+    func record(sent: Int64, total: Int64) {
+        guard total > 0, sent >= 0 else { return }
+        let value = sent >= total ? 100 : min(99, Int(Double(sent) * 100 / Double(total)))
+        if value > (percent ?? -1) { percent = value }
+    }
+}
+
 @MainActor @Observable
 public final class PostComposer {
-    public var content = ""
+    public private(set) var draft = MarkdownDraft([])
+    public var content: String {
+        get { serializedContent }
+        set { setDraft(MarkdownDraft([.init(newValue)])) }
+    }
+    private var serializedContent = ""
+
+    public func setDraft(_ value: MarkdownDraft) {
+        draft = value
+        serializedContent = value.markdown
+    }
+
     public var visibility: PostVisibility = .public
     public var isImporting = false
     public private(set) var attachments: [DraftAttachment] = []
@@ -97,6 +121,7 @@ public final class PostComposer {
         catch { return error.localizedDescription }
     }
     public private(set) var isSubmitting = false
+    public private(set) var uploadProgress: PostUploadProgress?
     public private(set) var errorMessage: String?
     public private(set) var uncertain = false
     public private(set) var publication: PostCreation?
@@ -154,19 +179,28 @@ public final class PostComposer {
         guard canSubmit else { return nil }
         isSubmitting = true
         errorMessage = nil
-        defer { isSubmitting = false }
+        uploadProgress = attachments.isEmpty ? nil : PostUploadProgress()
+        defer {
+            uploadProgress = nil
+            isSubmitting = false
+        }
         do {
             let files = attachments
             let draft = try makeDraft(files: files)
             if !files.isEmpty {
                 if let refreshLimits { uploadLimits = try await refreshLimits() }
             }
+            try Task.checkCancellation()
             try validate(files: files, draft: draft, limits: uploadLimits)
             let credentials = try await credentials()
             try Task.checkCancellation()
-            let result = try await api.createPost(draft, files: files, limits: uploadLimits, credentials: credentials)
+            let result = try await api.createPost(draft, files: files, limits: uploadLimits, credentials: credentials, progress: uploadProgress)
             publication = result
             return result
+        } catch is CancellationError {
+            // Once the POST starts, APIClient wraps cancellation in PostCreationError.
+            // Cancelling preparation simply returns the user to the intact draft.
+            return nil
         } catch {
             uncertain = error is PostCreationError
             errorMessage = error.localizedDescription
@@ -191,7 +225,12 @@ public final class PostComposer {
     }
 
     /// Only after an explicit user decision: POST has no idempotency guarantee.
-    public func allowAnotherAttempt() { guard !isSubmitting else { return }; uncertain = false }
+    public func allowAnotherAttempt() {
+        guard !isSubmitting, uncertain else { return }
+        uncertain = false
+        errorMessage = nil
+    }
+
     public func reset() {
         guard !isBusy else { return }
         content = ""; visibility = .public; attachments = []; location = nil; quotedPost = nil
