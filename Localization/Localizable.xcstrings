@@ -12826,19 +12826,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Public"
+            "value" : "Everyone"
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Julkinen"
+            "value" : "Kaikille"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pubblico"
+            "value" : "Tutti"
           }
         }
       }
@@ -12849,19 +12849,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlisted"
+            "value" : "Everyone (not in World)"
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Listaamaton"
+            "value" : "Kaikille (ei Maailmassa)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non in elenco"
+            "value" : "Tutti (fuori da Mondo)"
           }
         }
       }

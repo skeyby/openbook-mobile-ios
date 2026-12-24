@@ -127,7 +127,7 @@ struct NewPostView: View {
     private var editor: some View {
         VStack(spacing: 4) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 4) {
+                HStack(spacing: 0) {
                     formattingButtons
                     Spacer(minLength: 0)
                     visibilityPicker
@@ -271,7 +271,7 @@ struct NewPostView: View {
             }
             .pickerStyle(.inline)
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 3) {
                 Image(systemName: visibilityIcon)
                 Text(composer.visibility.title)
                 Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
@@ -295,7 +295,7 @@ struct NewPostView: View {
     private var visibilityIcon: String {
         switch composer.visibility {
         case .public: "globe"
-        case .unlisted: "eye.slash"
+        case .unlisted: "link"
         case .followers: "person.2"
         }
     }
