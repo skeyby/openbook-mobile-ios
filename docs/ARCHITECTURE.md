@@ -1,5 +1,7 @@
 # Architettura
 
+[Progetto](../README.md) · [Copertura API](API_COVERAGE.md) · [Guida allo sviluppo (EN)](DEVELOPMENT.md)
+
 ## Scelte
 
 La lingua dell’interfaccia segue le preferenze di sistema per l’app. I cataloghi in `Localization/` contengono inglese (lingua di sviluppo e di fallback), italiano e finlandese. `L10n` usa le stesse chiavi semantiche in SwiftUI e nel core, con il bundle principale per Xcode e quello del modulo per SwiftPM. Il catalogo `InfoPlist` contiene le motivazioni per i permessi di sistema. Ogni richiesta REST e OAuth inviata da `APIClient` include `Accept-Language` con la sola lingua effettiva dell’app (`it`, `en` o `fi`). L’istanza può ignorare la preferenza. Il server può localizzare notifiche ed errori. L’app mostra il testo ricevuto senza tradurlo e senza modificare la lingua dell’interfaccia in base a `Content-Language`. I contenuti degli utenti conservano la lingua originale.

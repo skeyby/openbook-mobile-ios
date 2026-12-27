@@ -1,5 +1,7 @@
 # Copertura del contratto REST
 
+[Progetto](../README.md) · [Architettura](ARCHITECTURE.md) · [Guida allo sviluppo (EN)](DEVELOPMENT.md)
+
 La fonte autorevole è il documento OpenAPI upstream. La revisione verificata dal client, con hash del contenuto ed elenco delle operazioni, è conservata in [api-baseline.json](api-baseline.json). Per confrontarla con una specifica aggiornata usare `Scripts/check_api.py`, passando `--spec` se necessario.
 
 Le API restano sperimentali; verificare che l’istanza scelta le esponga.
