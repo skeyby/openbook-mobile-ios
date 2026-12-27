@@ -37,10 +37,8 @@ Use [the rendering instructions](../README.md) to reproduce them.
 3. Test the dedicated review account in a clean session. Enter the review
    instance, start sign-in, authorize in the system browser and verify the
    return to the timeline. Check the review contact fields separately.
-4. Keep the TestFlight sign-in instructions first in Review Notes. The
-   following paragraph was appended for 1.0.0.
-
-   > OpenBook is an independent client for OpenBook instances. Users connect to their chosen server via OAuth. All content is retrieved through the server’s official REST API, respecting its access permissions and visibility rules.
-
+4. Update App Review Notes for the new build. Check the sign-in instructions,
+   feature descriptions and any demonstration video against the submitted
+   version. Keep private review materials out of the public release folder.
 5. Attach the processed build and save. Use Add for Review to validate the
    draft. Submit for Review sends it to Apple. Record the resulting status.

@@ -49,4 +49,8 @@ script clears simulator status bar overrides and removes the dedicated
   uses two lines, an indigo accent, a pale background and no logo.
 
 Keep private contacts and review credentials exclusively in the appropriate
-App Store Connect fields. Do not commit logs, archives or generated projects.
+App Store Connect fields. Store correspondence, review notes, submission links
+and recording references locally in `AppStore/Private/<version>/`. Git ignores
+this directory. Keep public release records limited to general guidance,
+distribution settings and synthetic artwork. Do not commit logs, archives or
+generated projects.

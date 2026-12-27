@@ -11,3 +11,9 @@ xcuserdata/
 
 # Machine-specific working notes
 /LOCAL.md
+
+# Local App Review records and recordings
+/AppStore/Private/
+/AppStore/**/AppReview*.txt
+/AppStore/**/*.[mM][pP]4
+/AppStore/**/*.[mM][oO][vV]
