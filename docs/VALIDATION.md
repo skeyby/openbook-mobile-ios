@@ -62,6 +62,10 @@ Use a dedicated test account and record the platform/OS, relevant API revision a
 
 Distribution requires the maintainer's own Apple account, signing credentials and App Store Connect setup. Keep these outside Git. Validate an archive separately from compilation, increment the build number, and provide review access when authentication is required. Uploads and invitations are explicit release actions, not routine tests.
 
+Run `plutil -lint App/PrivacyInfo.xcprivacy`. Check the packaged manifest at the root of the iOS app and under `Contents/Resources` on macOS. Compare parsed property lists because Xcode can convert XML to binary. For a distribution archive, generate the privacy report in Xcode Organizer and reconcile it with the current server retention policy, the privacy policy and App Store Connect responses. Repeat when introducing SDKs or changing data flows.
+
+With tracking disabled, keep `NSPrivacyTracking` false and omit `NSPrivacyTrackingDomains` as described in [Apple TN3181](https://developer.apple.com/documentation/technotes/tn3181-debugging-invalid-privacy-manifest). A plist syntax check alone cannot verify these conditions.
+
 ## Reporting results
 
 Report the commands and outcome for the change being delivered. State unavailable SDKs, failed checks and untested interaction paths explicitly. Keep machine-specific commands, temporary logs, device names and historical test-session notes in ignored `LOCAL.md`, not in this guide.

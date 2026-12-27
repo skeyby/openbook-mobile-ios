@@ -14,6 +14,21 @@ Se il rinnovo riesce ma la scrittura nel Portachiavi fallisce, le credenziali ri
 
 Le letture persone partono sempre dall’origine configurata. Per i post i link di paginazione vengono seguiti solo dopo averne validato origine, percorso, sorgente e ordinamento. Per le persone si ricostruisce la richiesta con il cursore personId. Non vengono seguiti redirect HTTP con credenziali. Immagini profilo e copertine sono richieste separatamente da AsyncImage senza Bearer token. Come punto di partenza si mantengono le politiche automatiche di Apple: nessuna cache immagini custom, TTL/FIFO o capacità impostata dall’app. Da iOS/macOS 27 AsyncImage documenta caching HTTP automatico secondo gli header del server; sulle versioni precedenti non si garantisce lo stesso riuso. Il client API autenticato mantiene invece la propria sessione effimera senza cache persistente.
 
+## Privacy
+
+Il target Xcode di OpenBook include `App/PrivacyInfo.xcprivacy` per iOS e macOS e incorpora staticamente OpenBookCore. Il manifest copre entrambi. L’unica API con motivazione obbligatoria rilevata è `UserDefaults.standard` (`CA92.1`, preferenze private dell’app per istanza, registrazione OAuth e pulizia del Portachiavi). Le verifiche degli allegati leggono tipo e dimensione del file. Non interrogano date del file o spazio libero sul disco.
+
+Il manifest considera i dati che l’istanza OpenBook conserva in relazione all’account. Non ci sono SDK pubblicitari, analitici o di tracciamento.
+
+| Dati | Utilizzo |
+|---|---|
+| ID utente, contatti e interazioni | Identità, relazioni tra profili, blocchi, reazioni, salvataggi e letture. L’account, i profili e gli hashtag seguiti determinano anche la timeline personalizzata. I contatti indicano il grafo sociale, senza accesso alla rubrica. |
+| Contenuti degli utenti e messaggi | Post, commenti, descrizioni delle raccolte, segnalazioni e conversazioni private. |
+| Foto, video e audio | Allegati selezionati dall’utente tramite i selettori di sistema. |
+| Posizione approssimativa | Se abilitata per il singolo post, l’app invia le coordinate. Il server risolve subito la città e conserva il suo identificativo. La precisione richiesta a Core Location da sola non garantisce coordinate approssimate. |
+
+La ricerca invia i termini all’istanza per ottenere risultati. Il flusso REST esaminato non salva una cronologia. Prima della distribuzione verificare anche la conservazione nei log di produzione, nei proxy e nell’elaborazione degli allegati. Se cambiano le pratiche di conservazione, riesaminare manifest, informativa e risposte App Privacy secondo le [definizioni Apple](https://developer.apple.com/app-store/app-privacy-details/).
+
 ## Contratto attuale
 
 Revisione del contratto verificata: hash, versione dichiarata ed elenco operazioni in [api-baseline.json](api-baseline.json). Usare il controllo API per confrontare la specifica upstream corrente.

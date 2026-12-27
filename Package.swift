@@ -9,7 +9,7 @@ let package = Package(
     targets: [
         .plugin(name: "CompileCatalog", capability: .buildTool()),
         .target(name: "OpenBookCore", plugins: ["CompileCatalog"]),
-        .executableTarget(name: "OpenBookDesktop", dependencies: ["OpenBookCore"], path: "App", exclude: ["Info.plist", "OpenBook.entitlements", "Assets.xcassets"]),
+        .executableTarget(name: "OpenBookDesktop", dependencies: ["OpenBookCore"], path: "App", exclude: ["Info.plist", "PrivacyInfo.xcprivacy", "OpenBook.entitlements", "Assets.xcassets"]),
         .testTarget(name: "OpenBookCoreTests", dependencies: ["OpenBookCore"], resources: [.copy("Fixtures")])
     ],
     swiftLanguageModes: [.v6]
