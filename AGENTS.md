@@ -47,6 +47,12 @@
 - Constrain media to the available row width before clipping; support Dynamic Type, light/dark appearance, Reduce Motion and VoiceOver. Accessible labels must retain meaningful metadata and actions.
 - Keep loading, empty, unavailable and error states distinct. Do not present unimplemented or unread data as an empty server result.
 
+## Public App Store documentation
+
+- This repository is public. Document only reusable processes in tracked `AppStore/` files. Use placeholders in examples and synthetic data for screenshots and demo assets.
+- Keep actual App Review correspondence, reviewer notes, submission IDs and links, staging addresses, recordings and video URLs in the ignored local directory `AppStore/Private/<version>/`. Keep review credentials and private contact details exclusively in App Store Connect.
+- Before committing, inspect the staged diff and media for private information, including embedded metadata. Never force-add ignored review materials.
+
 ## Verification and delivery
 
 - Check the working tree before editing and preserve unrelated changes.

@@ -96,4 +96,4 @@ automated checks from simulator, device and live-server testing.
 For account access or moderation, contact your instance administrator.
 For help with the app, use the support links above.
 
-This repository currently has no published source code license.
+OpenBook Mobile is licensed under the [GNU General Public License, version 2](LICENSE).
