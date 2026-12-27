@@ -60,3 +60,49 @@ private final class InstanceProtocol: URLProtocol, @unchecked Sendable {
         }
     }
 }
+
+extension InstanceTests {
+    @Test func optionalInstanceInformation() throws {
+        let fixture = try #require(Bundle.module.url(forResource: "instance-configured", withExtension: "json", subdirectory: "Fixtures"))
+        let data = try Data(contentsOf: fixture)
+        let legacy = try JSONDecoder().decode(InstanceMetadata.self, from: data)
+        #expect(legacy.instanceRulesUrl == nil)
+        #expect(legacy.instanceContactEmail == nil)
+        #expect(legacy.instanceContactPerson == nil)
+        #expect(legacy.instancePrivacyPolicyUrl == nil)
+
+        var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let id = "01900000-0000-7000-8000-000000000001"
+        object["instanceContactPerson"] = ["personId": id, "personUsername": "support", "personDomain": "social.example",
+                                           "personName": "Support", "personStatus": "active"]
+        object["instanceContactEmail"] = "support+app@social.example"
+        object["instanceRulesUrl"] = "https://social.example/rules?lang=fi"
+        object["instancePrivacyPolicyUrl"] = "http://localhost:8000/privacy"
+        func decode() throws -> InstanceMetadata {
+            try JSONDecoder().decode(InstanceMetadata.self, from: JSONSerialization.data(withJSONObject: object))
+        }
+        let current = try decode()
+        #expect(current.instanceContactPerson?.id == id)
+        #expect(current.instanceContactEmail == "support+app@social.example")
+        #expect(current.instanceRulesUrl?.query == "lang=fi")
+        #expect(current.instancePrivacyPolicyUrl?.path == "/privacy")
+
+        for address in ["a..b@example.org", "foo@.", "a@b,c@d", "a@b%0Acc:other", "x@y\n"] {
+            object["instanceContactEmail"] = address
+            #expect(try decode().instanceContactEmail == nil)
+        }
+        object["instanceContactPerson"] = ["personId": id, "personStatus": "deleted"]
+        object["instanceContactEmail"] = "foo@example.org?bcc=bar@example.org"
+        object["instanceRulesUrl"] = "file:///etc/hosts"
+        object["instancePrivacyPolicyUrl"] = "https://user:password@example.org/"
+        object["instanceIcon"] = 42
+        let invalid = try decode()
+        #expect(invalid.instanceContactPerson == nil)
+        #expect(invalid.instanceContactEmail == nil)
+        #expect(invalid.instanceRulesUrl == nil)
+        #expect(invalid.instancePrivacyPolicyUrl == nil)
+        #expect(invalid.instanceIcon == nil)
+        #expect(invalid.displayName == legacy.displayName)
+        #expect(invalid.instanceUploadLimits?.maxAttachmentsPerPost == 4)
+    }
+}

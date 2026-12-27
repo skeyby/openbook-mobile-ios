@@ -43,7 +43,7 @@ For a physical device or distribution, configure your own Team, bundle identifie
 
 Instances should use HTTPS with a trusted certificate. HTTP is accepted only for loopback development addresses. On a physical phone, `localhost` refers to the phone itself; the instance must be reachable from the device. The app does not disable TLS verification or add a global ATS exception.
 
-Disconnecting removes the local session. It does not revoke the token remotely. A definitive token-refresh rejection clears the saved session and asks you to sign in again; temporary failures remain retryable. The current screen and draft stay in memory until you explicitly disconnect.
+Open **Settings** from the avatar menu (or press ⌘, on macOS) for your profile, instance details and app version. Instance rules, privacy policy and administrator contact options appear when supplied by the server. Disconnecting from Settings removes the local session. It does not revoke the token remotely. A definitive token-refresh rejection clears the saved session and asks you to sign in again; temporary failures remain retryable. The current screen and draft stay in memory until you explicitly disconnect.
 
 Choose **Menu account → Cerca** to search profiles by name, username or handle and discover hashtags. Start the query with `#` to search hashtags only. Results appear as you type in a panel above the iOS keyboard or a popover on macOS. With the iPhone keyboard open, the panel shows up to three results at a time and scrolls through the rest. The instance searches profiles it already knows, including remote accounts, and sets the result limit. Select a result to open the profile or hashtag feed and go back to return to your search.
 

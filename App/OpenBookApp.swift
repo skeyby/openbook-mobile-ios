@@ -16,6 +16,7 @@ struct OpenBookApp: App {
         }
         #if os(macOS)
         .windowResizability(.contentSize)
+        .commands { SettingsCommands() }
         #endif
     }
 }

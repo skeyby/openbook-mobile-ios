@@ -13,7 +13,7 @@ Tutti i percorsi REST sotto `/rest/v1`; OAuth e discovery alla radice.
 | Operazioni | Copertura |
 | --- | --- |
 | POST /oauth/register, POST /oauth/token | Registrazione client pubblico, Authorization Code/PKCE, rinnovo serializzato |
-| GET /instance | Nome nella home; icona e descrizione lette dal modello ma volutamente non visualizzate |
+| GET /instance | Nome nella home e dati dell’istanza in Impostazioni (descrizione, icona, regolamento, privacy, profilo di contatto ed email se disponibili) |
 | GET /me | Identità autenticata e presentazione del proprio profilo |
 | GET /me/notifications e /me/notifications/unread-count | Lista paginata e contatore delle notifiche non lette |
 | PATCH /me/notifications e /me/notifications/{notificationId} | Segna tutte o una notifica come letta con `notificationRead: true`, confermato da `204` |

@@ -20,7 +20,7 @@ final class AppStore: ObservableObject {
     let incomingFollowRequests = IncomingFollowRequests()
     let collectionMembership = CollectionMembership()
     let notificationInbox = NotificationInbox()
-    @Published private var account: (id: String, avatar: URL?)?
+    @Published private(set) var account: (id: String, avatar: URL?, name: String, handle: String)?
     var currentPersonID: String? { account?.id }
     var currentPersonAvatar: URL? { account?.avatar }
     @Published private(set) var identityError: String?
@@ -183,7 +183,7 @@ final class AppStore: ObservableObject {
     }
 
     func updateAccount(_ person: Person) {
-        account = (person.id, person.personProfile.personAvatar)
+        account = (person.id, person.personProfile.personAvatar, person.personProfile.personName, person.handle)
         identityError = nil
     }
 

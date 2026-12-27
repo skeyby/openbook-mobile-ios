@@ -25,7 +25,6 @@ struct TimelineView: View {
     #endif
     let instanceHost: String
     @State private var engine: PostEngine = .timeline
-    @State private var confirmDisconnect = false
     @State private var navigation = AppNavigation()
     @State private var composer = PostComposer(generator: .currentApp)
     @State private var isComposing = false
@@ -110,6 +109,7 @@ struct TimelineView: View {
                 #endif
                 .navigationDestination(for: AppRoute.self) { route in
                     switch route {
+                    case .settings: SettingsView(instanceHost: instanceHost)
                     case .myProfile: PersonView(target: .mine)
                     case .followRequests: FollowRequestsView()
                     case .notifications: NotificationsView()
@@ -149,13 +149,11 @@ struct TimelineView: View {
                         ToolbarItem { accountMenu { EmptyView() } }
                     }
                 }
-                .confirmationDialog(L10n.text("account.disconnectPrompt"), isPresented: $confirmDisconnect, titleVisibility: .visible) {
-                    Button(L10n.text("account.disconnect"), role: .destructive) { store.disconnect() }
-                } message: {
-                    Text(L10n.text("account.disconnectHint"))
-                }
         }
         .environment(navigation)
+        #if os(macOS)
+        .focusedSceneValue(\.settingsNavigation, navigation)
+        #endif
         .task { await store.loadCurrentPerson() }
         .task { await store.loadInstanceMetadata() }
         .sheet(isPresented: $isComposing) {
@@ -300,7 +298,7 @@ struct TimelineView: View {
                 }
             }
             Divider()
-            Button(store.requiresReauthentication ? L10n.text("auth.reconnect") : L10n.text("account.disconnectInstance"), systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmDisconnect = true }
+            Button(L10n.text("settings.title"), systemImage: "gearshape") { navigation.path.append(.settings) }
         } label: {
             (avatar ?? Image(systemName: "person.crop.circle.fill"))
                 .resizable().scaledToFill()
