@@ -1,0 +1,44 @@
+.task {
+  let args = CommandLine.arguments
+  let lang = args.contains("-fi") ? 2 : args.contains("-en") ? 1 : 0
+  if args.contains("-profile") {
+    navigation.path = [.person("01900000-0000-7000-8000-000000000006")]
+  } else if args.contains("-chat") {
+    navigation.path = [.conversation(UUID(uuidString: "01900000-0000-7000-8000-000000000005")!)]
+  } else if args.contains("-saved") {
+    navigation.path = [.collection("01900000-0000-7000-8000-000000000001")]
+  } else if CommandLine.arguments.contains("-compose") {
+    composer.setDraft(
+      MarkdownDraft([
+        .init(["Il sole di mezzanotte", "The midnight sun", "Keskiyön aurinko"][lang], [.bold]),
+        .init(
+          [
+            "\nLa barca rientra, ma il cielo è ancora rosa.\n\n#Finlandia #Illustrazione",
+            "\nThe boat is heading home, but the sky is still pink.\n\n#Finland #Illustration",
+            "\nVene palaa jo rantaan, mutta taivas on yhä vaaleanpunainen.\n\n#Suomi #Kuvitus",
+          ][lang]),
+      ]))
+    composer.setUploadLimits(
+      try! InstanceUploadLimits(
+        maxAttachmentsPerPost: 4, maxAttachmentBytes: 16_777_216,
+        maxVideoAttachmentBytes: 104_857_600, maxRequestBytes: 134_217_728))
+    if let (bytes, _) = try? await URLSession.shared.data(
+      from: URL(string: "http://127.0.0.1:46873/lake.png")!)
+    {
+      let photo = FileManager.default.temporaryDirectory.appendingPathComponent("Lago.png")
+      try? bytes.write(to: photo)
+      if let file = try? DraftMediaFile(copying: photo, mimeType: "image/png") {
+        composer.add(
+          DraftAttachment(
+            file: file,
+            altText: [
+              "Una barca a vela sul lago al tramonto.", "A sailboat on the lake at sunset.",
+              "Purjevene järvellä auringonlaskun aikaan.",
+            ][lang]))
+      }
+    }
+    isComposing = true
+  } else if CommandLine.arguments.contains("-thread") {
+    navigation.path = [.post("01900000-0000-7000-8000-000000000006")]
+  }
+}
