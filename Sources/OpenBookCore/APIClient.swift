@@ -504,6 +504,26 @@ public struct APIClient: Sendable {
         return authorizedRequest(path: "/rest/v1/posts/\(id)\(suffix)", credentials: credentials)
     }
 
+    func requestDeletionCode(credentials: Credentials) async throws {
+        var request = authorizedRequest(path: "/rest/v1/me/delete/code", credentials: credentials)
+        request.httpMethod = "POST"
+        try await deletionResponse(request)
+    }
+
+    func deleteAccount(code: String, credentials: Credentials) async throws {
+        guard AccountDeletion.valid(code) else { throw DeletionFailure.invalidCode }
+        var request = authorizedRequest(path: "/rest/v1/me/delete", credentials: credentials)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["confirmationCode": code])
+        try await deletionResponse(request)
+    }
+
+    private func deletionResponse(_ request: URLRequest) async throws {
+        let (_, reply) = try await response(request, validation: .accountDeletion)
+        guard reply.statusCode == 204 else { throw DeletionFailure.unconfirmed }
+    }
+
     public func blockedPeople(next: URL?, credentials: Credentials) async throws -> CollectionPage<PersonReference> {
         try await loadUUIDPage(path: "/rest/v1/me/blocks", filter: nil, next: next, credentials: credentials)
     }
@@ -856,7 +876,7 @@ public struct APIClient: Sendable {
     }
 
     private enum ValidationContext {
-        case standard, locationPublication, hashtagSearch, privateMessage
+        case standard, locationPublication, hashtagSearch, privateMessage, accountDeletion
     }
 
     private enum SearchCapabilityError: Error {
@@ -883,6 +903,19 @@ public struct APIClient: Sendable {
         guard let response = rawResponse as? HTTPURLResponse else { throw OpenBookError.message(L10n.text("server.invalid")) }
         guard (200..<300).contains(response.statusCode) else {
             let problem = try? JSONDecoder().decode(Problem.self, from: data)
+            if validation == .accountDeletion {
+                // Never display a response that might echo the submitted code.
+                switch response.statusCode {
+                case 401: throw DeletionFailure.unauthorized
+                case 403: throw DeletionFailure.forbidden
+                case 404, 405, 501: throw DeletionFailure.unavailable
+                case 409: throw DeletionFailure.conflict
+                case 422 where problem?.errors?["account"] != nil: throw DeletionFailure.administrator
+                case 422: throw DeletionFailure.invalidCode
+                case 429: throw DeletionFailure.limited
+                default: throw DeletionFailure.unconfirmed
+                }
+            }
             if validation == .hashtagSearch, response.statusCode == 422,
                let fields = problem?.errors?.keys, Set(fields) == ["type"] {
                 // Older search endpoints accept only type=profile. Keep genuine query

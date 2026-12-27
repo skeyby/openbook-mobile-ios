@@ -71,6 +71,8 @@ Use **Sensitive content** to hide a post and its attachments until a reader choo
 
 Videos in posts and comments play inline automatically without sound while visible, with native playback controls, an audio toggle and fullscreen playback. They stop outside the viewport or when leaving the screen; loading failures offer an explicit retry. Content warnings also protect video loading.
 
+To delete the signed-in account, open **Settings → Delete account**. Review the consequences, request an email code, enter its eight digits and confirm permanent deletion. Disconnecting only removes local access. Deletion ends all sessions and removes local content on the instance. Remote copies may remain.
+
 ## Current limitations
 
 This is an early client, not a complete implementation of every OpenBook feature:

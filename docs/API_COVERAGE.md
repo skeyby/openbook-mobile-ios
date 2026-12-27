@@ -15,6 +15,8 @@ Tutti i percorsi REST sotto `/rest/v1`; OAuth e discovery alla radice.
 | POST /oauth/register, POST /oauth/token | Registrazione client pubblico, Authorization Code/PKCE, rinnovo serializzato |
 | GET /instance | Nome nella home e dati dell’istanza in Impostazioni (descrizione, icona, regolamento, privacy, profilo di contatto ed email se disponibili) |
 | GET /me | Identità autenticata e presentazione del proprio profilo |
+| POST /me/delete/code | Invio esplicito senza corpo. Il 204 conferma solo l’invio del codice, valido dieci minuti con lo stesso Bearer. Massimo due richieste in dieci minuti. |
+| POST /me/delete | Conferma con il solo campo JSON `confirmationCode`, stringa di otto cifre ASCII. Massimo cinque tentativi in dieci minuti. Solo il 204 conferma l’eliminazione. |
 | GET /me/notifications e /me/notifications/unread-count | Lista paginata e contatore delle notifiche non lette |
 | PATCH /me/notifications e /me/notifications/{notificationId} | Segna tutte o una notifica come letta con `notificationRead: true`, confermato da `204` |
 | GET /me/conversations | Elenco paginato, anteprima e indicatore di messaggi non letti |

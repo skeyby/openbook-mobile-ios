@@ -230,6 +230,12 @@ Il menu di rilancio dei post e le barre di profili e hashtag aprono la scelta de
 
 La ricerca destinatario usa la ricerca profili con debounce ed esclude il proprio account. La busta sul profilo e la selezione del destinatario riaprono le conversazioni note nella sessione. In assenza di una corrispondenza, il primo invio usa la persona e il server determina la conversazione. Le notifiche di messaggi e condivisioni aprono la chat e cercano il messaggio nelle ultime cinque pagine. La lettura della chat conferma anche le relative notifiche. Le conferme locali distinguono messaggi successivi con lo stesso ID di notifica.
 
+## Eliminazione dell’account
+
+Impostazioni separa la disconnessione locale dalla cancellazione permanente. `AccountDeletion` serializza invio e conferma tra le finestre, associa la richiesta a sessione, origine e token, e invalida il codice in caso di rotazione o reinvio confermato. Prima di richiedere il codice, il client rinnova se possibile il token in scadenza durante la verifica. Il conto alla rovescia termina al più tardi alla soglia del rinnovo. Il codice resta nella vista e non viene salvato. Una conferma non viene ripetuta automaticamente, neppure dopo un errore di rete. Una risposta inattesa non autorizza la pulizia della sessione.
+
+Dopo il 204 di eliminazione, l’app chiude la sessione, azzera i dati personali in memoria, svuota la cache URL condivisa e rimuove le credenziali dal portachiavi. Se la rimozione fallisce, un flag locale impedisce di caricare le vecchie credenziali e fa riprovare la sola pulizia al riavvio o al prossimo accesso.
+
 ## Blocco degli account
 
 `PersonBlocks` mantiene lo stato per sessione. L’elenco paginato conosce solo i blocchi in uscita. Il profilo e la chat verificano entrambe le direzioni senza richieste aggiuntive per ogni autore della timeline. Una risposta 404, 405 o 501 alla prima pagina nasconde i comandi sulle istanze precedenti. Un errore sul singolo profilo conserva lo stato noto.

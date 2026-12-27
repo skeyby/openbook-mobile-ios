@@ -10,6 +10,20 @@ import Testing
                                token: JSONDecoder().decode(TokenResponse.self, from: JSONSerialization.data(withJSONObject: json)))
     }
 
+    @Test(arguments: [true, false]) func tokenBoundOperationRenewsEarlyOnlyWhenPossible(refreshable: Bool) async throws {
+        let renewal = CredentialRenewal()
+        let current = try credentials(refresh: refreshable)
+        let now = current.expiresAt.addingTimeInterval(-300)
+        var calls = 0
+        let result = try await renewal.authorized(current: current, now: now, minimumValidity: AccountDeletion.lifetime,
+            refresh: { _ in
+                calls += 1
+                return try credentials("renewed")
+            }, save: { _ in }, invalidate: { _ in Issue.record("Usable session invalidated") })
+        #expect(calls == (refreshable ? 1 : 0))
+        #expect(result.accessToken == (refreshable ? "renewed" : "old"))
+    }
+
     @Test func tokenEndpointReturnsOnlyControlledTerminalErrors() async throws {
         for (status, code, terminal) in [(400, "invalid_grant", true), (400, "invalid_client", true),
                                          (400, "unauthorized_client", true), (401, "unknown", true),

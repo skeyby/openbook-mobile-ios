@@ -17,6 +17,8 @@ public final class CredentialRenewal {
     private var active: (id: UUID, task: Task<Credentials, Error>)?
     private var unsaved: Credentials?
 
+    static let refreshLeeway: TimeInterval = 60
+
     public init() { }
 
     public func reset() {
@@ -27,7 +29,7 @@ public final class CredentialRenewal {
         requiresReauthentication = false
     }
 
-    public func authorized(current stored: Credentials, now: Date = Date(),
+    public func authorized(current stored: Credentials, now: Date = Date(), minimumValidity: TimeInterval = 0,
                            refresh: @escaping @MainActor (Credentials) async throws -> Credentials,
                            save: @escaping @MainActor (Credentials) throws -> Void,
                            invalidate: @escaping @MainActor (OAuthTokenError) throws -> Void) async throws -> Credentials {
@@ -40,7 +42,10 @@ public final class CredentialRenewal {
             if unsaved.expiresAt > now { return unsaved }
             current = unsaved
         } else { current = stored }
-        if current.expiresAt > now.addingTimeInterval(60) { return current }
+        // A token-bound operation may need more time than a normal request.
+        // Never invalidate a still usable non-renewable session just to extend it.
+        let extra = current.refreshToken == nil ? 0 : max(0, minimumValidity)
+        if current.expiresAt > now.addingTimeInterval(Self.refreshLeeway + extra) { return current }
         guard current.refreshToken != nil else {
             requiresReauthentication = true
             try invalidate(.reauthenticationRequired)

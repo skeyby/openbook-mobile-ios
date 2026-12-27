@@ -81,6 +81,7 @@ struct SettingsView: View {
                     confirmDisconnect = true
                 }
                 .buttonStyle(.borderless)
+                .disabled(store.deletion.busy)
                 .confirmationDialog(L10n.text("account.disconnectPrompt"), isPresented: $confirmDisconnect, titleVisibility: .visible) {
                     Button(L10n.text("account.disconnect"), role: .destructive) { store.disconnect() }
                 } message: {
@@ -88,7 +89,19 @@ struct SettingsView: View {
                 }
             } header: {
                 Text(L10n.text("settings.access"))
+            }
+
+            Section {
+                if !store.requiresReauthentication && !store.deletion.unavailable {
+                    NavigationLink(value: AppRoute.deleteAccount) {
+                        Label(L10n.text("deletion.title"), systemImage: "trash")
+                            .foregroundStyle(.red)
+                    }
+                }
             } footer: {
+                if !store.requiresReauthentication && !store.deletion.unavailable {
+                    Text(L10n.text("deletion.hint"))
+                }
                 Text(version).font(.caption)
                     .frame(maxWidth: .infinity).padding(.top, 8)
             }

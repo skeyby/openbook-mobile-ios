@@ -109,6 +109,7 @@ struct TimelineView: View {
                 #endif
                 .navigationDestination(for: AppRoute.self) { route in
                     switch route {
+                    case .deleteAccount: AccountDeletionView()
                     case .blockedAccounts: BlockedAccountsView()
                     case .settings: SettingsView(instanceHost: instanceHost)
                     case .myProfile: PersonView(target: .mine)
