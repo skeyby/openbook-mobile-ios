@@ -414,7 +414,8 @@ struct PostRow: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.pixelLength) private var pixelLength
     var opensDetails = true
-    @State private var revealed = false
+    @State private var revealedVersion: WarningVersion?
+    private var revealed: Bool { revealedVersion == WarningVersion(post) }
     @State private var activeEditor: PostEditor?
     @State private var activeImage: PostImageSelection?
     @State private var confirmDelete = false
@@ -470,7 +471,7 @@ struct PostRow: View {
             }
 
             if post.postCW && !revealed {
-                Button { revealed = true } label: {
+                Button { revealedVersion = WarningVersion(post) } label: {
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: "eye.slash").font(.title2)
                             .accessibilityHidden(true)
@@ -493,7 +494,7 @@ struct PostRow: View {
                 .accessibilityLabel(L10n.text("warning.description", post.postCWText.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.text("warning.hidden")))
                 .accessibilityHint(L10n.text("warning.hint"))
             } else if post.postCW {
-                Button(L10n.text("warning.hide"), systemImage: "eye.slash") { revealed = false }
+                Button(L10n.text("warning.hide"), systemImage: "eye.slash") { revealedVersion = nil }
                     .font(.caption).buttonStyle(.borderless)
                     .frame(minHeight: 44)
             }

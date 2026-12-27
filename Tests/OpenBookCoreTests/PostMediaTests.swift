@@ -119,6 +119,20 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         #expect(result != nil && composer.uploadProgress == nil && !composer.isSubmitting)
     }
 
+    @Test func mediaOnlyWarningIsInMultipartMetadata() throws {
+        let file = try attachment("photo")
+        let draft = try NewPost(content: "", visibility: .public,
+                                attachments: [NewPostAttachment(filePart: "attachment1", altText: nil)],
+                                warning: PostWarning(enabled: true, reason: "  Finale  "))
+        let body = try MultipartPost(draft: draft, files: [file])
+        let text = String(decoding: try Data(contentsOf: body.url), as: UTF8.self)
+        let part = text.components(separatedBy: "\r\n\r\n")[1].components(separatedBy: "\r\n--")[0]
+        let json = try #require(JSONSerialization.jsonObject(with: Data(part.utf8)) as? [String: Any])
+        #expect(json["postCW"] as? Bool == true)
+        #expect(json["postCWText"] as? String == "Finale")
+        #expect(json["postContent"] as? String == "")
+    }
+
     @Test func multipartMapsFilesInOrderAndPostPartHasNoFilename() throws {
         let files = [try attachment("first-file", alt: "Foto 👋\nSeconda riga"), try attachment("second-file", mime: "video/mp4")]
         var body: MultipartPost? = try MultipartPost(draft: draft(files, content: "  Testo\n"), files: files)

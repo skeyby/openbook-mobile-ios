@@ -117,6 +117,8 @@ Le conversazioni usano personStatus di PersonReference quando presente. Per dele
 
 POST /posts accetta postQuotedPostId in JSON e multipart insieme al testo o agli allegati. L’originale deve essere pubblico o non in elenco e fuori dalle comunità private. La verifica definitiva spetta al server. Un 422 mantiene la bozza. Post può includere postQuotedPost per un solo livello, omesso se non visibile. I server precedenti possono ignorare il campo in scrittura.
 
+POST /posts supporta `postCW` e `postCWText` in JSON e multipart. Con l’avviso spento entrambi sono omessi. Il motivo è facoltativo e limitato a 255 caratteri dopo la rimozione degli spazi esterni. PATCH /posts/{postId} invia solo i campi modificati. Una stringa vuota rimuove il motivo, mentre `postCW: false` disabilita l’avviso manuale. Vale lo stato restituito dall’istanza, inclusi eventuali avvisi automatici.
+
 POST /posts include `postGenerator` sia in JSON sia nella parte `post` del multipart. I campi sono `name` (OpenBook Mobile), `platform` (iOS o macOS) e `version` (versione breve del bundle, se disponibile). La versione può essere federata tramite ActivityPub ed è esclusa dalle risposte REST. Il generatore è dichiarato dal client e non certifica l’identità. Le modifiche successive non lo inviano.
 
 Con il consenso dell’utente, POST /posts invia `postAttributes.postLocation` con `locationLatitude` e `locationLongitude` numeriche sia in JSON sia nel JSON del multipart. L’istanza associa la città vicina, se disponibile. Con lo switch spento il client omette `postAttributes`. Se un server precedente rifiuta il campo, la bozza resta disponibile e l’utente può disattivare la località e riprovare.

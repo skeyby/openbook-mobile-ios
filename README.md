@@ -67,6 +67,8 @@ On iOS, **Foto o video** opens the photo library and **Audio da File** opens Fil
 
 Posts containing only images or audio publish immediately when accepted. A submission containing video is accepted for processing as a whole, including its text and other attachments. The home screen shows **Invii multimediali** until processing completes; no numerical progress or deadline is available. You can refresh the status, open the resulting post, or cancel a pending/failed submission after confirmation. Processing submissions cannot be cancelled. A status-check error never resends the post. Instances that omit upload limits are treated as supporting zero attachments: media selection is unavailable, while text-only posts remain available. Failed limit refreshes block media submission and preserve the draft.
 
+Use **Sensitive content** to hide a post and its attachments until a reader chooses to reveal them. The optional warning can be up to 255 characters. When editing an eligible post, clearing the reason keeps the warning enabled. The instance may also apply its own warnings.
+
 Videos in posts and comments play inline automatically without sound while visible, with native playback controls, an audio toggle and fullscreen playback. They stop outside the viewport or when leaving the screen; loading failures offer an explicit retry. Content warnings also protect video loading.
 
 ## Current limitations

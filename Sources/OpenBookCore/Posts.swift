@@ -144,7 +144,7 @@ public struct Post: Decodable, Identifiable, Sendable {
     }
 }
 
-public struct Media: Decodable, Identifiable, Sendable {
+public struct Media: Decodable, Identifiable, Equatable, Sendable {
     public var id: String { mediaId }
     public let mediaId: String
     public let mediaUrl: URL
@@ -164,6 +164,44 @@ public struct Location: Decodable, Sendable {
     public let locationLongitude: Double?
     public var displayName: String {
         [locationName, locationRegion, locationCountryName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+/// A reveal applies to the protected content, independent of reactions and feed context.
+/// Remote edits may omit postEditedAt, including when only the media changes.
+public struct WarningVersion: Equatable, Sendable {
+    private struct Content: Equatable, Sendable {
+        let id: String
+        let editedAt: String?
+        let sensitive: Bool
+        let reason: String?
+        let title: String?
+        let text: String
+        let media: [Media]
+        let emojis: [String: URL]
+        let location: String?
+        let source: String?
+
+        init(_ post: Post) {
+            id = post.id
+            editedAt = post.postEditedAt
+            sensitive = post.postCW
+            reason = post.postCWText
+            title = post.postName
+            text = post.postContent
+            media = post.postAttachments ?? []
+            emojis = post.postCustomEmojis ?? [:]
+            location = post.postAttributes.postLocation?.displayName
+            source = post.postSourceUri
+        }
+    }
+
+    private let content: Content
+    private let quote: Content?
+
+    public init(_ post: Post) {
+        content = Content(post)
+        quote = post.quotedPost.map(Content.init)
     }
 }
 

@@ -9,6 +9,8 @@ private final class ManagementBackend: @unchecked Sendable {
         var patches = 0
         var deletes = 0
         var valid = true
+        var initialWarning = true
+        var warningFlag: Bool?
         var lastPatch: [String: String] = [:]
         var patchStatus = 200
         var deleteStatus = 204
@@ -48,14 +50,19 @@ private final class ManagementBackend: @unchecked Sendable {
                 var post = (try! JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as! [[String: Any]])[0]
                 if let returnedID = state.returnedID { post["postId"] = returnedID }
                 post["postTimelineAt"] = nil; post["postAnnounce"] = nil
-                post["postName"] = "Titolo originale"; post["postCW"] = true; post["postLanguage"] = "it"
+                post["postName"] = "Titolo originale"
+                post["postCW"] = state.initialWarning
+                if state.initialWarning { post["postCWText"] = "Spoiler" }
+                post["postLanguage"] = "it"
                 if state.unsupported {
                     post["postAttachments"] = [["mediaId": "01900000-0000-7000-8000-000000000008", "mediaUrl": "https://example.org/photo.jpg", "mediaPreviewUrl": "https://example.org/photo.jpg", "mediaMimeType": "image/jpeg", "mediaWidth": NSNull(), "mediaHeight": NSNull(), "mediaAltText": NSNull()]]
                 }
                 if request.httpMethod == "PATCH" {
                     state.patches += 1; status = state.patchStatus
-                    let patch = (try? JSONSerialization.jsonObject(with: body)) as? [String: String]
-                    state.lastPatch = patch ?? [:]
+                    let patch = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+                    state.warningFlag = patch?["postCW"] as? Bool
+                    state.lastPatch = patch?.compactMapValues { $0 as? String } ?? [:]
+                    if state.warningFlag == false { post["postCWText"] = nil }
                     state.valid = state.valid && request.value(forHTTPHeaderField: "Content-Type") == "application/json" && patch?.isEmpty == false
                     for (key, value) in patch ?? [:] { post[key] = value }
                     post["postEditedAt"] = "2026-10-27T10:00:00Z"
@@ -110,6 +117,7 @@ private final class ManagementProtocol: URLProtocol, @unchecked Sendable {
         let oldRead = management.revision
         #expect(await editor.save(using: management) { credentials })
         #expect(ManagementBackend.shared.state(key).lastPatch == ["postContent": editor.content])
+        #expect(ManagementBackend.shared.state(key).warningFlag == nil)
         #expect(ManagementBackend.shared.state(key).valid)
         #expect(!editor.canSave)
         #expect(await editor.save(using: management) { credentials } == false)
@@ -126,6 +134,38 @@ private final class ManagementProtocol: URLProtocol, @unchecked Sendable {
         management.ingest([reread], ifRevision: management.revision)
         #expect(management.current(post)?.postContent == editor.content)
         #expect(management.current(post)?.postAnnounce?.announceAuthor.id == post.postAnnounce?.announceAuthor.id)
+    }
+
+    @Test(arguments: ["", "  Spoiler 🍿  "]) func enableWarningWithoutEditingBody(reason: String) async throws {
+        let (key, api, credentials, post) = try setup()
+        ManagementBackend.shared.update(key) { $0.initialWarning = false }
+        let editor = PostEditor(postID: post.id, currentPersonID: post.postAuthor.id, api: api)
+        await editor.load { credentials }
+        editor.warning = PostWarning(enabled: true, reason: reason)
+        let management = PostManagement(api: api)
+        #expect(await editor.save(using: management) { credentials })
+        let state = ManagementBackend.shared.state(key)
+        #expect(state.warningFlag == true)
+        #expect(state.lastPatch == (reason.isEmpty ? [:] : ["postCWText": "Spoiler 🍿"]))
+        #expect(management.current(post)?.postCW == true)
+        #expect(!editor.hasChanges)
+    }
+
+    @Test(arguments: [true, false]) func clearReasonOrDisableWarning(keepWarning: Bool) async throws {
+        let (key, api, credentials, post) = try setup()
+        let editor = PostEditor(postID: post.id, currentPersonID: post.postAuthor.id, api: api)
+        await editor.load { credentials }
+        #expect(editor.warning.enabled && editor.warning.reason == "Spoiler" && !editor.hasChanges)
+        editor.warning.reason = String(repeating: "x", count: 256)
+        #expect(!editor.canSave)
+        if keepWarning { editor.warning.reason = "  " } else { editor.warning.enabled = false }
+        let management = PostManagement(api: api)
+        #expect(await editor.save(using: management) { credentials })
+        let state = ManagementBackend.shared.state(key)
+        #expect(state.warningFlag == (keepWarning ? nil : false))
+        #expect(state.lastPatch == (keepWarning ? ["postCWText": ""] : [:]))
+        #expect(management.current(post)?.postCW == keepWarning)
+        #expect(!editor.hasChanges && editor.warning.reason.isEmpty)
     }
 
     @Test func visibilityOnlyPatchDoesNotSendText() async throws {

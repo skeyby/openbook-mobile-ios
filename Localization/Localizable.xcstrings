@@ -8923,19 +8923,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can edit text and visibility. Other post details will be preserved."
+            "value" : "Other post details will be preserved."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voit muokata tekstiä ja näkyvyyttä. Muut tiedot säilyvät."
+            "value" : "Julkaisun muut tiedot säilyvät."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puoi modificare testo e visibilità. Gli altri dati del post vengono conservati."
+            "value" : "Gli altri dati del post restano invariati."
           }
         }
       }
@@ -14058,6 +14058,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clicca per visualizzare comunque"
+          }
+        }
+      }
+    },
+    "warning.sensitive" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensitive content"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arkaluonteinen sisältö"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contenuto sensibile"
+          }
+        }
+      }
+    },
+    "warning.reason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reason (optional)"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Syy (valinnainen)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motivo (facoltativo)"
+          }
+        }
+      }
+    },
+    "warning.explanation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readers choose whether to reveal the post and its attachments."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lukijat voivat valita, haluavatko he nähdä julkaisun ja sen liitteet."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chi legge può scegliere se mostrare il post e gli allegati."
+          }
+        }
+      }
+    },
+    "warning.tooLong" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use at most 255 characters."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enintään 255 merkkiä."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa al massimo 255 caratteri."
           }
         }
       }

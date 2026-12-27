@@ -9,6 +9,8 @@ private final class CreationBackend: @unchecked Sendable {
         var valid = true
         var content: String?
         var visibility: String?
+        var warning: Bool?
+        var reason: String?
         var quote: String?
         var generator: [String: String]?
         var fields: Set<String> = []
@@ -45,6 +47,8 @@ private final class CreationBackend: @unchecked Sendable {
         value.fields = Set(body?.keys.map { $0 } ?? [])
         value.quote = body?["postQuotedPostId"] as? String
         value.generator = body?["postGenerator"] as? [String: String]
+        value.warning = body?["postCW"] as? Bool
+        value.reason = body?["postCWText"] as? String
         value.content = body?["postContent"] as? String
         value.visibility = body?["postVisibility"] as? String
         if let latitude = location?["locationLatitude"] as? Double, let longitude = location?["locationLongitude"] as? Double {
@@ -117,6 +121,37 @@ private final class CreationProtocol: URLProtocol, @unchecked Sendable {
         #expect(CreationBackend.shared.state(key).requests == 0)
     }
 
+    @Test(arguments: ["", "  ", "  Finale 🍿  "])
+    func sensitiveDraftWithOptionalReason(reason: String) async throws {
+        let (key, api, credentials) = try setup(mode: "validation")
+        let composer = PostComposer(api: api)
+        composer.warning = PostWarning(enabled: true, reason: reason)
+        #expect(composer.hasDraft && !composer.canSubmit)
+        composer.content = "Testo"
+        #expect(await composer.submit { credentials } == nil)
+        let request = CreationBackend.shared.state(key)
+        #expect(request.warning == true && request.requests == 1)
+        #expect(request.reason == (reason.contains("🍿") ? "Finale 🍿" : nil))
+        #expect(composer.warning.enabled && composer.warning.reason == reason)
+        composer.reset()
+        #expect(!composer.hasDraft && !composer.warning.enabled && composer.warning.reason.isEmpty)
+    }
+
+    @Test func warningLengthAndDisabledReason() async throws {
+        let (key, api, credentials) = try setup()
+        let composer = PostComposer(api: api)
+        composer.content = "Testo"
+        composer.warning = PostWarning(enabled: true, reason: String(repeating: "🍿", count: 255))
+        #expect(composer.canSubmit)
+        composer.warning.reason += "a"
+        #expect(!composer.canSubmit)
+        #expect(await composer.submit { credentials } == nil)
+        #expect(CreationBackend.shared.state(key).requests == 0)
+        composer.warning.enabled = false
+        #expect(await composer.submit { credentials } != nil)
+        #expect(CreationBackend.shared.state(key).fields == ["postContent", "postVisibility"])
+    }
+
     @Test(arguments: PostVisibility.allCases) func sendsOnlyTextAndExplicitAudience(visibility: PostVisibility) async throws {
         let (key, api, credentials) = try setup()
         let text = "  **Ciao** 👋\n\n#OpenBook @alex@example.org  "
@@ -137,6 +172,27 @@ private final class CreationProtocol: URLProtocol, @unchecked Sendable {
 
     private func decodePost(_ json: [String: Any]) throws -> Post {
         try JSONDecoder().decode(Post.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    @Test func revealTracksContentEvenWithoutEditTimestamp() throws {
+        var post = try postJSON()
+        post["postCW"] = true
+        let original = WarningVersion(try decodePost(post))
+        var counts = try #require(post["postCounters"] as? [String: Int])
+        counts["postLikesCount"] = 42
+        post["postCounters"] = counts
+        #expect(try WarningVersion(decodePost(post)) == original)
+        post["postName"] = "Nuovo titolo"
+        #expect(try WarningVersion(decodePost(post)) != original)
+        post["postName"] = nil
+        var media = ["mediaId": UUID().uuidString, "mediaUrl": "https://example.org/a.jpg",
+                     "mediaMimeType": "image/jpeg", "mediaPreviewUrl": "https://example.org/preview.jpg"]
+        post["postAttachments"] = [media]
+        let withMedia = WarningVersion(try decodePost(post))
+        #expect(withMedia != original)
+        media["mediaUrl"] = "https://example.org/b.jpg"
+        post["postAttachments"] = [media]
+        #expect(try WarningVersion(decodePost(post)) != withMedia)
     }
 
     @Test func onlyImmediateVisibleQuoteIsExposed() throws {

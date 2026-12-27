@@ -20,6 +20,34 @@ public struct PostCoordinates: Encodable, Equatable, Sendable {
     }
 }
 
+public struct PostWarning: Sendable {
+    public static let limit = 255
+    public var enabled: Bool
+    public var reason: String
+
+    public init(enabled: Bool = false, reason: String = "") {
+        self.enabled = enabled
+        self.reason = reason
+    }
+
+    init(_ post: Post) {
+        self.init(enabled: post.postCW, reason: post.postCWText ?? "")
+    }
+
+    public var length: Int { trimmed.unicodeScalars.count }
+    public var isValid: Bool { !enabled || length <= Self.limit }
+    var trimmed: String { reason.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    func validatedReason() throws -> String? {
+        guard isValid else { throw OpenBookError.message(L10n.text("warning.tooLong")) }
+        return enabled && !trimmed.isEmpty ? trimmed : nil
+    }
+
+    func differs(from post: Post) -> Bool {
+        enabled != post.postCW || (enabled && trimmed != PostWarning(post).trimmed)
+    }
+}
+
 public struct NewPost: Encodable, Sendable {
     public struct Attributes: Encodable, Sendable {
         public let postLocation: PostCoordinates
@@ -27,19 +55,24 @@ public struct NewPost: Encodable, Sendable {
 
     public let postContent: String
     public let postVisibility: PostVisibility
+    public let postCW: Bool?
+    public let postCWText: String?
     public let postAttachments: [NewPostAttachment]?
     public let postAttributes: Attributes?
     public let postGenerator: PostGenerator?
     public let postQuotedPostId: String?
 
     public init(content: String, visibility: PostVisibility, attachments: [NewPostAttachment]? = nil,
-                location: PostCoordinates? = nil, generator: PostGenerator? = nil, quotedPostID: UUID? = nil) throws {
+                location: PostCoordinates? = nil, generator: PostGenerator? = nil, quotedPostID: UUID? = nil,
+                warning: PostWarning = PostWarning()) throws {
         let hasText = !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         guard hasText || (content.isEmpty && !(attachments?.isEmpty ?? true)) else {
             throw OpenBookError.message(L10n.text("composer.required"))
         }
         postContent = content
         postVisibility = visibility
+        postCW = warning.enabled ? true : nil
+        postCWText = try warning.validatedReason()
         postAttachments = attachments
         postGenerator = generator
         postQuotedPostId = quotedPostID?.uuidString.lowercased()
@@ -96,6 +129,7 @@ public final class PostComposer {
     }
 
     public var visibility: PostVisibility = .public
+    public var warning = PostWarning()
     public var isImporting = false
     public private(set) var attachments: [DraftAttachment] = []
     public private(set) var quotedPost: Post?
@@ -134,10 +168,12 @@ public final class PostComposer {
         self.generator = generator
     }
 
-    public var hasDraft: Bool { !content.isEmpty || !attachments.isEmpty || location != nil || quotedPost != nil }
+    public var hasDraft: Bool {
+        !content.isEmpty || !attachments.isEmpty || location != nil || quotedPost != nil || warning.enabled || !warning.reason.isEmpty
+    }
     public var isBusy: Bool { isSubmitting || isImporting }
     public var canSubmit: Bool {
-        !isBusy && !uncertain && publication == nil &&
+        !isBusy && !uncertain && publication == nil && warning.isValid &&
             (!content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (content.isEmpty && !attachments.isEmpty)) &&
             attachments.allSatisfy { $0.altText.unicodeScalars.count <= 1000 } && preflightError == nil
     }
@@ -212,7 +248,7 @@ public final class PostComposer {
         let metadata = try files.enumerated().map { try NewPostAttachment(filePart: "attachment\($0.offset + 1)", altText: $0.element.altText) }
         return try NewPost(content: content, visibility: visibility, attachments: files.isEmpty ? nil : metadata,
                            location: location, generator: generator,
-                           quotedPostID: quotedPost.flatMap { UUID(uuidString: $0.id) })
+                           quotedPostID: quotedPost.flatMap { UUID(uuidString: $0.id) }, warning: warning)
     }
     private func validate(files: [DraftAttachment], draft: NewPost, limits: InstanceUploadLimits?) throws {
         if files.isEmpty {
@@ -233,7 +269,7 @@ public final class PostComposer {
 
     public func reset() {
         guard !isBusy else { return }
-        content = ""; visibility = .public; attachments = []; location = nil; quotedPost = nil
+        content = ""; visibility = .public; warning = PostWarning(); attachments = []; location = nil; quotedPost = nil
         errorMessage = nil; uncertain = false; publication = nil
     }
 }

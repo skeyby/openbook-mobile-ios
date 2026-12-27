@@ -4,14 +4,26 @@ import Observation
 public struct PatchPost: Encodable, Sendable {
     public let postContent: String?
     public let postVisibility: PostVisibility?
+    public let postCW: Bool?
+    public let postCWText: String?
 
-    public init(content: String? = nil, visibility: PostVisibility? = nil) throws {
-        guard content != nil || visibility != nil else { throw OpenBookError.message(L10n.text("edit.unchanged")) }
+    public init(content: String? = nil, visibility: PostVisibility? = nil,
+                warning: Bool? = nil, reason: String? = nil) throws {
+        guard content != nil || visibility != nil || warning != nil || reason != nil else {
+            throw OpenBookError.message(L10n.text("edit.unchanged"))
+        }
         if let content, content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             throw OpenBookError.message(L10n.text("post.empty"))
         }
         postContent = content
         postVisibility = visibility
+        postCW = warning
+        // An empty string explicitly clears a previous reason while keeping the warning.
+        if warning != false, let reason {
+            postCWText = try PostWarning(enabled: true, reason: reason).validatedReason() ?? ""
+        } else {
+            postCWText = nil
+        }
     }
 }
 
@@ -95,6 +107,7 @@ public final class PostEditor: Identifiable {
     public let id: String
     public var content = ""
     public var visibility: PostVisibility = .public
+    public var warning = PostWarning()
     public private(set) var original: Post?
     public private(set) var isLoading = false
     public private(set) var isSaving = false
@@ -108,10 +121,11 @@ public final class PostEditor: Identifiable {
     }
     public var hasChanges: Bool {
         guard let original else { return false }
-        return content != original.postContent || visibility.rawValue != original.postVisibility
+        return content != original.postContent || visibility.rawValue != original.postVisibility || warning.differs(from: original)
     }
     public var canSave: Bool {
-        original != nil && hasChanges && !isLoading && !isSaving && !requiresReload &&
+        guard let original, !warning.differs(from: original) || warning.isValid else { return false }
+        return hasChanges && !isLoading && !isSaving && !requiresReload &&
             !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -129,6 +143,7 @@ public final class PostEditor: Identifiable {
                 throw OpenBookError.message(L10n.text("post.editDisabled"))
             }
             original = post; content = post.postContent; visibility = audience
+            warning = PostWarning(post)
             requiresReload = false
         } catch {
             requiresReload = true
@@ -141,11 +156,15 @@ public final class PostEditor: Identifiable {
         isSaving = true; errorMessage = nil
         defer { isSaving = false }
         do {
+            let reasonChanged = warning.enabled && warning.trimmed != PostWarning(original).trimmed
             let patch = try PatchPost(content: content == original.postContent ? nil : content,
-                                      visibility: visibility.rawValue == original.postVisibility ? nil : visibility)
+                                      visibility: visibility.rawValue == original.postVisibility ? nil : visibility,
+                                      warning: warning.enabled == original.postCW ? nil : warning.enabled,
+                                      reason: reasonChanged ? warning.trimmed : nil)
             if let updated = await management.edit(post: original, patch: patch, currentPersonID: currentPersonID, credentials: credentials) {
                 self.original = updated
                 content = updated.postContent
+                warning = PostWarning(updated)
                 visibility = PostVisibility(rawValue: updated.postVisibility) ?? visibility
                 return true
             }

@@ -12,7 +12,7 @@ struct PostDetailView: View {
     @State private var deleting: Comment?
     @State private var deletionError: String?
     @State private var deletionBlocked = false
-    @State private var revealedComments = false
+    @State private var revealedComments: WarningVersion?
     @State private var notice: String?
     @State private var blockRevision: Int?
     @State private var focusedComment: Comment?
@@ -26,7 +26,10 @@ struct PostDetailView: View {
         _comments = State(initialValue: CommentFeed(postID: postID, api: api))
     }
     private var currentPost: Post? { detail.post.flatMap { store.management.current($0) } }
-    private var commentsAllowed: Bool { currentPost.map { !store.blocks.restricted($0.postAuthor.id) && (!$0.postCW || revealedComments) } ?? false }
+    private var commentsAllowed: Bool {
+        guard let post = currentPost, !store.blocks.restricted(post.postAuthor.id) else { return false }
+        return !post.postCW || revealedComments == WarningVersion(post)
+    }
     private var visibleComments: [Comment] { comments.comments.compactMap { store.comments.current($0) } }
     private var threadRows: [CommentThread.Row] { CommentThread.rows(in: visibleComments) }
 
@@ -44,7 +47,7 @@ struct PostDetailView: View {
                             Section {
                                 if commentsAllowed { commentContent }
                                 else {
-                                    Button(L10n.text("comments.show")) { revealedComments = true }
+                                    Button(L10n.text("comments.show")) { revealedComments = WarningVersion(current) }
                                     Text(L10n.text("comments.warning")).font(.footnote).foregroundStyle(.secondary)
                                 }
                             } header: {

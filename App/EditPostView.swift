@@ -25,6 +25,9 @@ struct EditPostView: View {
                             ForEach(PostVisibility.allCases) { visibility in Text(visibility.title).tag(visibility) }
                         }
                         .pickerStyle(.menu).disabled(editor.isSaving || editor.isLoading)
+                        Divider()
+                        PostWarningControl(warning: $editor.warning)
+                            .disabled(editor.isSaving || editor.isLoading)
                         Text(L10n.text("post.editHint"))
                             .font(.footnote).foregroundStyle(.secondary)
                     }

@@ -52,6 +52,9 @@ struct NewPostView: View {
                         Divider()
                         locationControl
                             .font(.subheadline)
+                        Divider()
+                        PostWarningControl(warning: $composer.warning)
+                            .disabled(composer.isBusy || composer.uncertain || composer.publication != nil || submitTask != nil)
                     }
                     .padding(20)
                     .id("composerTop")
@@ -411,5 +414,40 @@ private struct PublicationOverlay: View {
         .frame(maxWidth: 300)
         .background(.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
+    }
+}
+
+struct PostWarningControl: View {
+    @Binding var warning: PostWarning
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle(isOn: $warning.enabled) {
+                Label(L10n.text("warning.sensitive"), systemImage: "eye.slash")
+                    .labelStyle(.titleAndIcon)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
+            .accessibilityIdentifier("post-warning-toggle")
+            if warning.enabled {
+                Text(L10n.text("warning.explanation"))
+                    .font(.footnote).foregroundStyle(.secondary)
+                TextField(L10n.text("warning.reason"), text: $warning.reason, axis: .vertical)
+                    .lineLimit(1...4)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("post-warning-reason")
+                HStack(alignment: .firstTextBaseline) {
+                    if !warning.isValid {
+                        Text(L10n.text("warning.tooLong")).foregroundStyle(.red)
+                    }
+                    Spacer()
+                    Text(verbatim: "\(warning.length) / \(PostWarning.limit)")
+                        .monospacedDigit().foregroundStyle(warning.isValid ? Color.secondary : Color.red)
+                        .fixedSize()
+                }
+                .font(.caption)
+            }
+        }
+        .font(.subheadline)
     }
 }
