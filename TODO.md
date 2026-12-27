@@ -1,4 +1,4 @@
 # Prima della pubblicazione su App Store
 
-- [ ] Pubblicare l’informativa privacy di OpenBook Mobile e inserirne l’URL nella sezione OpenBook Mobile delle Impostazioni e in App Store Connect.
-- [ ] Definire il contatto di assistenza dell’app e aggiungerlo nella stessa sezione. Verificare anche la pagina di supporto per App Store Connect. Tenere questi riferimenti separati dai contatti delle istanze.
+- [x] Pubblicare e verificare le pagine di privacy e assistenza di OpenBook Mobile e collegarle dalla schermata di accesso e dalle Impostazioni.
+- [ ] Configurare in App Store Connect https://apps.brancatelli.it/openbook/privacy/ e https://apps.brancatelli.it/openbook/support/ con le varianti localizzate in `/it/openbook/` e `/fi/openbook/`.

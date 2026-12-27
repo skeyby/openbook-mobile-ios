@@ -81,9 +81,23 @@ struct ConnectView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                     Text(L10n.text("login.preview"))
                         .font(.footnote).foregroundStyle(.secondary)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 24) { appLinks }.fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading, spacing: 4) { appLinks }
+                    }
+                    .font(.footnote.weight(.medium))
                 }.padding(28).frame(maxWidth: 560, alignment: .leading).frame(maxWidth: .infinity)
             }
             .navigationTitle("OpenBook")
+        }
+    }
+
+    @ViewBuilder private var appLinks: some View {
+        Link(destination: AppPage.privacy.url) {
+            Text(L10n.text("app.privacy")).frame(minHeight: 44).contentShape(Rectangle())
+        }
+        Link(destination: AppPage.support.url) {
+            Text(L10n.text("app.support")).frame(minHeight: 44).contentShape(Rectangle())
         }
     }
 

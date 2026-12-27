@@ -1,5 +1,22 @@
 import Foundation
 
+/// Public pages for the app, independent of the selected instance and session.
+public enum AppPage: String {
+    case privacy, support
+
+    public var url: URL { url(for: L10n.language) }
+
+    func url(for language: String) -> URL {
+        let site = URL(string: "https://apps.brancatelli.it/")!
+        let root = switch Locale(identifier: language).language.languageCode?.identifier {
+        case "it": site.appending(path: "it")
+        case "fi": site.appending(path: "fi")
+        default: site
+        }
+        return root.appending(path: "openbook").appending(path: rawValue, directoryHint: .isDirectory)
+    }
+}
+
 public enum L10n {
     #if SWIFT_PACKAGE
     static let bundle = Bundle.module

@@ -3,6 +3,15 @@ import Testing
 @testable import OpenBookCore
 
 @Suite struct LocalizationTests {
+    @Test func appPagesUseThePublishedLanguagePaths() {
+        for (language, prefix) in [("it", "it/"), ("fi", "fi/"), ("it-IT", "it/"),
+                                   ("fi_FI", "fi/"), ("en", ""), ("de", "")] {
+            let root = "https://apps.brancatelli.it/\(prefix)openbook/"
+            #expect(AppPage.privacy.url(for: language).absoluteString == root + "privacy/")
+            #expect(AppPage.support.url(for: language).absoluteString == root + "support/")
+        }
+    }
+
     @Test func compiledCatalogIncludesEveryLanguage() throws {
         #expect(L10n.bundle.developmentLocalization == "en")
         let publishLabels = ["en": "Publish", "fi": "Julkaise", "it": "Pubblica"]

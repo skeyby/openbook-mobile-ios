@@ -3,6 +3,16 @@
   "instanceDomain": "social.example",
   "instanceUrl": "https://social.example",
   "instanceDescription": "A friendly OpenBook instance.",
+  "instanceContactEmail": "support@social.example",
+  "instanceContactPerson": {
+    "personId": "01900000-0000-7000-8000-000000000001",
+    "personUsername": "support",
+    "personDomain": "social.example",
+    "personName": "Support",
+    "personStatus": "active"
+  },
+  "instancePrivacyPolicyUrl": "https://social.example/privacy",
+  "instanceRulesUrl": "https://social.example/regole",
   "instanceIcon": "https://social.example/storage/instance-icons/00000000-0000-0000-0000-000000000001/icon-512.png",
   "instanceUploadLimits": {
     "maxAttachmentsPerPost": 4,

@@ -73,6 +73,8 @@ struct SettingsView: View {
                     Label(L10n.text("settings.about"), systemImage: "info.circle")
                 }
                 .buttonStyle(.borderless)
+                externalLink(L10n.text("app.privacy"), "hand.raised", AppPage.privacy.url)
+                externalLink(L10n.text("app.support"), "questionmark.circle", AppPage.support.url)
             }
 
             Section {

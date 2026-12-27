@@ -71,6 +71,23 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
 }
 
 @MainActor @Suite struct PostMediaTests {
+    @Test func optionalCameraMetadataDoesNotPreventReadingAnAttachment() throws {
+        var media = try #require(JSONSerialization.jsonObject(with: mediaFixture("new-post-attachment")) as? [String: Any])
+        let part = try #require(media.removeValue(forKey: "filePart") as? String)
+        #expect(media["mediaExif"] != nil)
+        media["mediaId"] = mediaPostID
+        media["mediaUrl"] = "https://example.org/photo.jpg"
+        media["mediaPreviewUrl"] = "https://example.org/preview.jpg"
+        media["mediaMimeType"] = "image/jpeg"
+        let decoded = try JSONDecoder().decode(Media.self, from: JSONSerialization.data(withJSONObject: media))
+        #expect(decoded.mediaAltText == "The lake surrounded by mountains.")
+
+        let attachment = try NewPostAttachment(filePart: part, altText: decoded.mediaAltText)
+        let body = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(attachment)) as? [String: Any])
+        #expect(body["mediaExif"] == nil)
+        #expect(body["mediaAltText"] as? String == decoded.mediaAltText)
+    }
+
     private func setup() throws -> (String, APIClient, Credentials) {
         let key = UUID().uuidString
         let config = URLSessionConfiguration.ephemeral

@@ -1,4 +1,8 @@
 {
   "filePart": "attachment1",
-  "mediaAltText": "The lake surrounded by mountains."
+  "mediaAltText": "The lake surrounded by mountains.",
+  "mediaExif": {
+    "fNumber": "f/2.8",
+    "iso": "400"
+  }
 }

@@ -16,6 +16,8 @@ Le letture persone partono sempre dall’origine configurata. Per i post i link 
 
 ## Privacy
 
+La schermata di accesso e la sezione OpenBook Mobile delle Impostazioni aprono le pagine pubbliche di privacy e assistenza di `apps.brancatelli.it` con link di sistema, senza credenziali. La lingua segue quella dell’app, con prefissi `/it/` e `/fi/` e inglese alla radice. I collegamenti restano disponibili anche senza metadati dell’istanza.
+
 Il target Xcode di OpenBook include `App/PrivacyInfo.xcprivacy` per iOS e macOS e incorpora staticamente OpenBookCore. Il manifest copre entrambi. L’unica API con motivazione obbligatoria rilevata è `UserDefaults.standard` (`CA92.1`, preferenze private dell’app per istanza, registrazione OAuth e pulizia del Portachiavi). Le verifiche degli allegati leggono tipo e dimensione del file. Non interrogano date del file o spazio libero sul disco.
 
 Il manifest considera i dati che l’istanza OpenBook conserva in relazione all’account. Non ci sono SDK pubblicitari, analitici o di tracciamento.

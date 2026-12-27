@@ -32,6 +32,10 @@ private final class InstanceProtocol: URLProtocol, @unchecked Sendable {
         let (api, credentials) = try setup()
         let metadata = try await api.instanceMetadata(credentials: credentials)
         #expect(metadata.displayName == "Example Social")
+        #expect(metadata.instanceRulesUrl?.absoluteString == "https://social.example/regole")
+        #expect(metadata.instancePrivacyPolicyUrl?.absoluteString == "https://social.example/privacy")
+        #expect(metadata.instanceContactEmail == "support@social.example")
+        #expect(metadata.instanceContactPerson?.personUsername == "support")
         // The metadata's canonical URL may differ from the origin used for authentication.
         #expect(metadata.instanceUrl.host == "social.example")
         #expect(credentials.instance.origin.host == "example.org")
@@ -65,13 +69,16 @@ extension InstanceTests {
     @Test func optionalInstanceInformation() throws {
         let fixture = try #require(Bundle.module.url(forResource: "instance-configured", withExtension: "json", subdirectory: "Fixtures"))
         let data = try Data(contentsOf: fixture)
-        let legacy = try JSONDecoder().decode(InstanceMetadata.self, from: data)
+        var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        for field in ["instanceRulesUrl", "instanceContactEmail", "instanceContactPerson", "instancePrivacyPolicyUrl"] {
+            object.removeValue(forKey: field)
+        }
+        let legacy = try decode()
         #expect(legacy.instanceRulesUrl == nil)
         #expect(legacy.instanceContactEmail == nil)
         #expect(legacy.instanceContactPerson == nil)
         #expect(legacy.instancePrivacyPolicyUrl == nil)
 
-        var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let id = "01900000-0000-7000-8000-000000000001"
         object["instanceContactPerson"] = ["personId": id, "personUsername": "support", "personDomain": "social.example",
                                            "personName": "Support", "personStatus": "active"]
