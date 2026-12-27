@@ -22,7 +22,7 @@ private func commentDocument(id: String = commentID, parent: String? = nil, cont
 
 private final class CommentBackend: @unchecked Sendable {
     static let shared = CommentBackend()
-    struct Call { let method: String; let url: URL; let body: Data; let bearer: String?; let contentType: String?; let conditional: String? }
+    struct Call { let method: String; let url: URL; let body: Data; let bearer: String?; let contentType: String?; let conditional: String?; let language: String? }
     struct State {
         var calls: [Call] = []
         var pages: [[Data]] = []
@@ -49,14 +49,17 @@ private final class CommentBackend: @unchecked Sendable {
             let method = request.httpMethod!
             state.calls.append(Call(method: method, url: request.url!, body: body,
                                     bearer: request.value(forHTTPHeaderField: "Authorization"),
-                                    contentType: request.value(forHTTPHeaderField: "Content-Type"), conditional: request.value(forHTTPHeaderField: "If-None-Match")))
+                                    contentType: request.value(forHTTPHeaderField: "Content-Type"), conditional: request.value(forHTTPHeaderField: "If-None-Match"),
+                                    language: request.value(forHTTPHeaderField: "Accept-Language")))
             if let failure = state.failure, !state.failureOnlyComments || request.url!.path.contains("/comments") {
                 status = failure
                 data = try! JSONSerialization.data(withJSONObject: ["code": state.errorCode ?? "otherReason"])
                 return
             }
             let path = request.url!.path
-            if path == "/rest/v1/posts", method == "POST" {
+            if path.hasSuffix("/reports"), method == "POST" {
+                status = 204
+            } else if path == "/rest/v1/posts", method == "POST" {
                 status = 201; data = try! commentFixture("created-post")
             } else if !path.contains("/comments") {
                 var object = try! JSONSerialization.jsonObject(with: commentFixture("created-post")) as! [String: Any]
@@ -505,4 +508,93 @@ private final class CommentProtocol: URLProtocol, @unchecked Sendable {
 @MainActor private final class CommentCredentialGate {
     var continuation: CheckedContinuation<Credentials, Never>?
     func wait() async -> Credentials { await withCheckedContinuation { continuation = $0 } }
+}
+
+extension CommentTests {
+    @Test func reportTargetsRespectOwnershipBoostsAndCommentContext() throws {
+        let post = try #require(JSONDecoder().decode([Post].self, from: commentFixture("posts-timeline")).first)
+        let booster = try #require(post.postAnnounce?.announceAuthor.id)
+        #expect(ReportTarget(post: post, viewerID: nil) == nil)
+        #expect(ReportTarget(post: post, viewerID: commentOwnID) == nil)
+        #expect(ReportTarget(post: post, viewerID: booster)?.author.id == commentOwnID)
+        let reply = try JSONDecoder().decode(OpenBookCore.Comment.self, from: commentDocument(author: replyID))
+        #expect(ReportTarget(post: post, comment: reply, viewerID: replyID) == nil)
+        #expect(ReportTarget(post: post, comment: reply, viewerID: commentOwnID)?.author.id == replyID)
+
+        var object = try JSONSerialization.jsonObject(with: commentDocument()) as! [String: Any]
+        for (field, value) in [("commentHidden", true as Any), ("commentPostId", replyID as Any)] {
+            var changed = object
+            changed[field] = value
+            let comment = try JSONDecoder().decode(OpenBookCore.Comment.self, from: JSONSerialization.data(withJSONObject: changed))
+            #expect(ReportTarget(post: post, comment: comment, viewerID: booster) == nil)
+        }
+        object = try JSONSerialization.jsonObject(with: commentFixture("created-post")) as! [String: Any]
+        object["postVisibility"] = "direct"
+        let direct = try JSONDecoder().decode(Post.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(ReportTarget(post: direct, viewerID: booster) == nil)
+        #expect(ReportTarget(post: direct, comment: reply, viewerID: booster) == nil)
+    }
+
+    @Test func reportRequestBodiesAndRoutes() async throws {
+        let (key, api, auth) = try setup()
+        let post = try JSONDecoder().decode(Post.self, from: commentFixture("created-post"))
+        let comment = try JSONDecoder().decode(OpenBookCore.Comment.self, from: commentDocument())
+        let target = try #require(ReportTarget(post: post, viewerID: replyID))
+        let child = try #require(ReportTarget(post: post, comment: comment, viewerID: replyID))
+        let draft = try NewReport(reason: .spam, details: " \n ")
+        try await api.report(target, draft: draft, credentials: auth)
+        try await api.report(child, draft: NewReport(reason: .harassment, details: "  Ripetuto 🐈\n"), credentials: auth)
+        let calls = CommentBackend.shared.state(key).calls
+        #expect(calls.map(\.url.path) == ["/rest/v1/posts/\(commentPostID)/reports", "/rest/v1/posts/\(commentPostID)/comments/\(commentID)/reports"])
+        #expect(calls.allSatisfy { $0.method == "POST" && $0.bearer == "Bearer test-token" && $0.contentType == "application/json" })
+        #expect(calls.allSatisfy { $0.language == L10n.language })
+        let bodies = try calls.map { try JSONDecoder().decode([String: String].self, from: $0.body) }
+        #expect(bodies == [["reason": "spam"], ["reason": "harassment", "details": "Ripetuto 🐈"]])
+        let limit = String(repeating: "a", count: 999) + "🐈"
+        _ = try NewReport(reason: .other, details: limit)
+        #expect(throws: OpenBookError.self) { try NewReport(reason: .other, details: limit + "a") }
+    }
+
+    @Test func hiddenCommentKeepsItsRepliesAndOverridesCachedContent() async throws {
+        let (_, api, auth) = try setup()
+        let management = CommentManagement(api: api)
+        let original = try JSONDecoder().decode(OpenBookCore.Comment.self, from: commentDocument())
+        _ = try await management.edit(original, content: "Updated", currentPersonID: commentOwnID) { auth }
+        var object = try JSONSerialization.jsonObject(with: commentDocument()) as! [String: Any]
+        object["commentHidden"] = true
+        object["commentContent"] = "Hidden comment"
+        let hidden = try JSONDecoder().decode(OpenBookCore.Comment.self, from: JSONSerialization.data(withJSONObject: object))
+        let reply = try JSONDecoder().decode(OpenBookCore.Comment.self, from: commentDocument(id: replyID, parent: commentID))
+        let rows = CommentThread.rows(in: [hidden, reply].compactMap { management.current($0) })
+        #expect(rows.map(\.depth) == [0, 1])
+        #expect(rows.first?.comment.commentContent == "Hidden comment")
+        #expect(!hidden.isOwned(by: commentOwnID))
+    }
+
+    @Test(arguments: [200, 201, 400, 401, 403, 404, 405, 410, 415, 422, 429, 500, 501, 503])
+    func reportFailureNeverReplaysOrDisablesOtherTargets(status: Int) async throws {
+        let (key, api, auth) = try setup()
+        let post = try JSONDecoder().decode(Post.self, from: commentFixture("created-post"))
+        let target = try #require(ReportTarget(post: post, viewerID: replyID))
+        let draft = try NewReport(reason: .hate, details: "Context")
+        CommentBackend.shared.update(key) { $0.overrideStatus = status }
+        do {
+            try await api.report(target, draft: draft, credentials: auth)
+            Issue.record("Only 204 confirms a report")
+        } catch {
+            let expected: String = switch status {
+            case 400, 415, 422: L10n.text("report.invalid")
+            case 401: L10n.text("auth.expired")
+            case 403: L10n.text("server.forbidden")
+            case 404, 405, 410, 501: L10n.text("report.unavailable")
+            case 429: L10n.text("server.rateLimit")
+            default: L10n.text("report.uncertain")
+            }
+            #expect(error.localizedDescription == expected)
+        }
+        #expect(CommentBackend.shared.state(key).calls.count == 1)
+        CommentBackend.shared.update(key) { $0.overrideStatus = nil }
+        try await api.report(target, draft: draft, credentials: auth)
+        #expect(CommentBackend.shared.state(key).calls.count == 2)
+    }
 }

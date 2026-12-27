@@ -5,6 +5,7 @@ struct CommentRow: View {
     @EnvironmentObject private var store: AppStore
     @Environment(AppNavigation.self) private var navigation
     let comment: Comment
+    let reportTarget: ReportTarget?
     let parent: Comment?
     let depth: Int
     let parentUnavailable: Bool
@@ -20,49 +21,12 @@ struct CommentRow: View {
                 Text(parent.map { L10n.text("comment.inReplyTo", $0.commentAuthor.personName) } ?? L10n.text("comment.parentUnavailable"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            HStack(alignment: .top) {
-                Button { navigation.path.append(.person(comment.commentAuthor.personId)) } label: {
-                    HStack(alignment: .top, spacing: 12) {
-                        Avatar(url: comment.commentAuthor.personAvatar)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(comment.commentAuthor.personName).font(.headline)
-                            if !comment.commentAuthor.isDeleted { Text(comment.commentAuthor.handle).font(.caption).foregroundStyle(.secondary) }
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(comment.commentAuthor.personName)
-                .accessibilityValue(comment.commentAuthor.handle)
-                .accessibilityHint(comment.commentAuthor.isDeleted ? "" : L10n.text("profile.opensAuthor"))
-                .disabled(comment.commentAuthor.isDeleted)
-                if comment.isOwned(by: store.currentPersonID) {
-                    Menu {
-                        Button(L10n.text("action.edit"), systemImage: "pencil", action: edit)
-                        Button(L10n.text("comment.delete"), systemImage: "trash", role: .destructive, action: delete)
-                    } label: { Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44) }
-                    .accessibilityLabel(L10n.text("comment.actions"))
-                    .disabled(store.comments.pending.contains(comment.id.lowercased()))
-                }
+            if comment.commentHidden == true {
+                Text(comment.commentAuthor.personName).font(.headline)
+                Text(comment.commentContent).foregroundStyle(.secondary)
+            } else {
+                visibleContent
             }
-            HStack {
-                if let date = comment.publishedDate { PostDateText(date: date) }
-                if comment.commentEditedAt != nil { Text(L10n.text("post.edited")) }
-                if depth > 0 {
-                    Text(L10n.text("comment.replyLabel")).accessibilityLabel(parent.map { L10n.text("comment.depthAuthor", $0.commentAuthor.personName, depth) } ?? L10n.text("comment.depth", depth))
-                }
-            }.font(.caption).foregroundStyle(.secondary)
-            MarkdownPostView(comment.commentContent, baseURL: comment.commentUri, emojis: comment.commentCustomEmojis)
-            PostAttachmentsView(attachments: comment.commentAttachments ?? [], selection: $activeImage)
-            HStack(spacing: 20) {
-                Label("\(comment.commentCounters.commentLikesCount)", systemImage: comment.commentMyInteractions.commentLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
-                    .accessibilityLabel(comment.commentMyInteractions.commentLiked ? L10n.count("comment.likesIncludingYours", comment.commentCounters.commentLikesCount) : L10n.count("comment.likes", comment.commentCounters.commentLikesCount))
-                Label("\(comment.commentCounters.commentRepliesCount)", systemImage: "bubble")
-                    .accessibilityLabel(L10n.count("comment.replies", comment.commentCounters.commentRepliesCount))
-                Spacer(minLength: 0)
-                Button(L10n.text("comment.reply"), systemImage: "arrowshape.turn.up.left", action: reply)
-                    .buttonStyle(.borderless)
-                    .disabled(!canReply || store.comments.pending.contains(comment.id.lowercased()))
-            }.font(.caption).foregroundStyle(.secondary)
         }
         .padding(.vertical, 8)
         .padding(.leading, CGFloat(min(depth, 3)) * 14)
@@ -78,6 +42,54 @@ struct CommentRow: View {
             }
         }
         .imageViewer(selection: $activeImage)
+    }
+
+    @ViewBuilder private var visibleContent: some View {
+        HStack(alignment: .top) {
+            Button { navigation.path.append(.person(comment.commentAuthor.personId)) } label: {
+                HStack(alignment: .top, spacing: 12) {
+                    Avatar(url: comment.commentAuthor.personAvatar)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(comment.commentAuthor.personName).font(.headline)
+                        if !comment.commentAuthor.isDeleted { Text(comment.commentAuthor.handle).font(.caption).foregroundStyle(.secondary) }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(comment.commentAuthor.personName)
+            .accessibilityValue(comment.commentAuthor.handle)
+            .accessibilityHint(comment.commentAuthor.isDeleted ? "" : L10n.text("profile.opensAuthor"))
+            .disabled(comment.commentAuthor.isDeleted)
+            if comment.isOwned(by: store.currentPersonID) {
+                Menu {
+                    Button(L10n.text("action.edit"), systemImage: "pencil", action: edit)
+                    Button(L10n.text("comment.delete"), systemImage: "trash", role: .destructive, action: delete)
+                } label: { Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44) }
+                .accessibilityLabel(L10n.text("comment.actions"))
+                .disabled(store.comments.pending.contains(comment.id.lowercased()))
+            } else if let reportTarget {
+                ReportMenu(target: reportTarget)
+            }
+        }
+        HStack {
+            if let date = comment.publishedDate { PostDateText(date: date) }
+            if comment.commentEditedAt != nil { Text(L10n.text("post.edited")) }
+            if depth > 0 {
+                Text(L10n.text("comment.replyLabel")).accessibilityLabel(parent.map { L10n.text("comment.depthAuthor", $0.commentAuthor.personName, depth) } ?? L10n.text("comment.depth", depth))
+            }
+        }.font(.caption).foregroundStyle(.secondary)
+        MarkdownPostView(comment.commentContent, baseURL: comment.commentUri, emojis: comment.commentCustomEmojis)
+        PostAttachmentsView(attachments: comment.commentAttachments ?? [], selection: $activeImage)
+        HStack(spacing: 20) {
+            Label("\(comment.commentCounters.commentLikesCount)", systemImage: comment.commentMyInteractions.commentLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
+                .accessibilityLabel(comment.commentMyInteractions.commentLiked ? L10n.count("comment.likesIncludingYours", comment.commentCounters.commentLikesCount) : L10n.count("comment.likes", comment.commentCounters.commentLikesCount))
+            Label("\(comment.commentCounters.commentRepliesCount)", systemImage: "bubble")
+                .accessibilityLabel(L10n.count("comment.replies", comment.commentCounters.commentRepliesCount))
+            Spacer(minLength: 0)
+            Button(L10n.text("comment.reply"), systemImage: "arrowshape.turn.up.left", action: reply)
+                .buttonStyle(.borderless)
+                .disabled(!canReply || store.comments.pending.contains(comment.id.lowercased()))
+        }.font(.caption).foregroundStyle(.secondary)
     }
 }
 

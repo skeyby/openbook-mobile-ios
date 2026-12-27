@@ -40,6 +40,8 @@ Tutti i percorsi REST sotto `/rest/v1`; OAuth e discovery alla radice.
 | PUT/DELETE /collections/{collectionId}/posts/{postId} e /persons/{personId} | Aggiunta e rimozione della singola voce, confermate con `204` |
 | GET /posts/{postId} | Dettaglio e rilettura di reazioni/conteggi |
 | GET /posts/{postId}/comments | Tutti i livelli di risposta, ordine asc, thread annidati, scroll infinito e Link validato |
+| POST /posts/{postId}/reports | Segnalazione alla moderazione locale del post originale, anche se rilanciato |
+| POST /posts/{postId}/comments/{commentId}/reports | Segnalazione di un commento al post indicato, comprese le risposte |
 | POST /posts/{postId}/comments | Testo e parent opzionale, senza upload o audience separata |
 | GET /posts/{postId}/comments/{commentId} | Rilettura autorevole prima della modifica |
 | PATCH /posts/{postId}/comments/{commentId} | Solo testo del proprio commento, preservando allegati e parent |
@@ -82,6 +84,14 @@ Toccando una menzione completa in un post, commento o biografia, il client cerca
 Le liste partono con `limit=20` e continuano con il `Link rel="next"` restituito dal server. Il client verifica origine, percorso, UUID `after` dell’ultima voce e filtro del selettore prima di riutilizzare il Link. La pagina vuota, l’assenza del Link o il riferimento ripetuto fermano la lettura. Un `422` offre una ripartenza dalla prima pagina.
 
 Il selettore usa `collectionContainsItem` per la spunta di ogni collezione. Il segnalibro del post usa `postBookmarked`, opzionale nel client per le istanze precedenti. Dopo una rimozione confermata, il client rilegge il post per verificare se è ancora salvato in altre collezioni. Se l'esito della scrittura è incerto, il selettore permette di rileggere sia le collezioni sia il segnalibro senza ripetere la scrittura. Il nome si imposta in creazione. Il proprietario può modificare la descrizione, azzerarla con `null` e cambiare la visibilità. La raccolta nuova parte privata.
+
+## Segnalazioni
+
+Entrambe le operazioni richiedono un account attivo, Bearer con scope api e un contenuto altrui accessibile fuori dalle conversazioni private. Il server applica un limite condiviso di 10 richieste al minuto per account. Il corpo JSON contiene `reason` (spam, harassment, hate, illegal o other) ed eventualmente `details` (massimo 1000 caratteri). Solo 204 conferma la ricezione, anche in caso di duplicato. Il server conserva la prima segnalazione.
+
+Un 404 può indicare sia un contenuto non disponibile sia un’istanza precedente. Come per 405 e 501, il modulo segnala l’indisponibilità locale e conserva il testo. Nessuna esclusione globale delle segnalazioni e nessun reinvio automatico.
+
+Quando il server restituisce `commentHidden: true`, la riga conserva il nome e il testo sostitutivi in chiaro e la posizione delle risposte. Sono esclusi profilo, azioni, allegati e rendering Markdown. Il campo è opzionale sulle istanze precedenti.
 
 ## Commenti ed email verificata
 

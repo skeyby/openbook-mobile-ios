@@ -13,5 +13,6 @@ enum AppRoute: Hashable {
 @MainActor @Observable
 final class AppNavigation {
     var path: [AppRoute] = []
+    var report: ReportRequest?
     var quoteRequest: Post?
 }

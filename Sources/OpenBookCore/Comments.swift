@@ -7,6 +7,7 @@ public struct Comment: Decodable, Identifiable, Sendable {
     public let commentPostId: String
     public let commentParentId: String?
     public let commentAuthor: PersonReference
+    public let commentHidden: Bool?
     public let commentContent: String
     public let commentPublishedAt: String
     public let commentEditedAt: String?
@@ -22,7 +23,7 @@ public struct Comment: Decodable, Identifiable, Sendable {
     }
     public struct Interactions: Decodable, Sendable { public let commentLiked: Bool }
     public func isOwned(by personID: String?) -> Bool {
-        guard let personID else { return false }
+        guard commentHidden != true, let personID else { return false }
         return commentAuthor.personId.lowercased() == personID.lowercased()
     }
     public var publishedDate: Date? { PostTimestamp.date(from: commentPublishedAt) }

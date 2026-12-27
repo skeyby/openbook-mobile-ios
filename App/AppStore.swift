@@ -51,6 +51,7 @@ final class AppStore: ObservableObject {
         return draft
     }
 
+    private var pendingReports: Set<UUID> = []
     private var sessionGeneration = 0
     var sessionRevision: Int { sessionGeneration }
     private let keychain = KeychainStore()
@@ -102,6 +103,7 @@ final class AppStore: ObservableObject {
             messageDrafts.removeAll()
             chatIDs.removeAll()
             conversations = CollectionPages()
+            pendingReports.removeAll()
             sessionGeneration += 1
             instanceMetadata = nil
             instanceMetadataError = nil
@@ -132,6 +134,7 @@ final class AppStore: ObservableObject {
             messageDrafts.removeAll()
             chatIDs.removeAll()
             conversations = CollectionPages()
+            pendingReports.removeAll()
             sessionGeneration += 1
             instanceMetadata = nil
             instanceMetadataError = nil
@@ -202,6 +205,20 @@ final class AppStore: ObservableObject {
                 identityError = error.localizedDescription
             }
         }
+    }
+
+    func submitReport(_ target: ReportTarget, draft: NewReport, session: Int) async throws {
+        let id = target.commentID ?? target.postID
+        guard session == sessionGeneration, currentPersonID.flatMap(UUID.init(uuidString:)) == target.viewerID else {
+            throw CancellationError()
+        }
+        guard pendingReports.insert(id).inserted else { throw OpenBookError.message(L10n.text("report.pending")) }
+        defer { if session == sessionGeneration { pendingReports.remove(id) } }
+        let auth = try await authorizedCredentials()
+        try Task.checkCancellation()
+        guard session == sessionGeneration else { throw CancellationError() }
+        try await api.report(target, draft: draft, credentials: auth)
+        guard session == sessionGeneration else { throw CancellationError() }
     }
 
     func authorizedCredentials() async throws -> Credentials {

@@ -449,6 +449,29 @@ public struct APIClient: Sendable {
         return post
     }
 
+    public func report(_ target: ReportTarget, draft: NewReport, credentials: Credentials) async throws {
+        var request = try postRequest(id: target.postID.uuidString.lowercased(), suffix: target.suffix, credentials: credentials)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(draft)
+        do {
+            let (_, reply) = try await response(request)
+            guard reply.statusCode == 204 else { throw OpenBookError.message(L10n.text("report.uncertain")) }
+        } catch OpenBookError.http(let status, _) {
+            // A 404 can mean an old server or a single unavailable target.
+            switch status {
+            case 401: throw OpenBookError.message(L10n.text("auth.expired"))
+            case 403: throw OpenBookError.message(L10n.text("server.forbidden"))
+            case 404, 405, 410, 501: throw OpenBookError.message(L10n.text("report.unavailable"))
+            case 400, 415, 422: throw OpenBookError.message(L10n.text("report.invalid"))
+            case 429: throw OpenBookError.message(L10n.text("server.rateLimit"))
+            default: throw OpenBookError.message(L10n.text("report.uncertain"))
+            }
+        } catch {
+            throw OpenBookError.message(L10n.text("report.uncertain"))
+        }
+    }
+
     public func deletePost(id: String, credentials: Credentials) async throws {
         var request = try postRequest(id: id, credentials: credentials)
         request.httpMethod = "DELETE"

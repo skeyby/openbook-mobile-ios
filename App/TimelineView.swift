@@ -30,7 +30,7 @@ struct TimelineView: View {
     @State private var isComposing = false
     @State private var pendingQuote: Post?
     @State private var feedRevision = UUID()
-    @State private var publicationMessage: String?
+    @State private var confirmationMessage: String?
     @State private var discoverySearch = DiscoverySearch()
     @State private var isSearchPresented = false
     @State private var autofocusSearch = true
@@ -137,7 +137,7 @@ struct TimelineView: View {
                     }
                     #endif
                     ToolbarItem {
-                        Button(composer.hasDraft ? L10n.text("draft.resume") : L10n.text("composer.new"), systemImage: "square.and.pencil") { publicationMessage = nil; isComposing = true }
+                        Button(composer.hasDraft ? L10n.text("draft.resume") : L10n.text("composer.new"), systemImage: "square.and.pencil") { confirmationMessage = nil; isComposing = true }
                             .accessibilityIdentifier("new-post-button")
                     }
                     ToolbarItem {
@@ -156,18 +156,24 @@ struct TimelineView: View {
         #endif
         .task { await store.loadCurrentPerson() }
         .task { await store.loadInstanceMetadata() }
+        .sheet(item: Binding(get: { navigation.report }, set: { navigation.report = $0 })) { request in
+            ReportView(request: request) {
+                navigation.report = nil
+                confirmationMessage = L10n.text("report.success")
+            }
+        }
         .sheet(isPresented: $isComposing) {
             NewPostView(composer: composer) { result in
                 store.publications.register(result)
                 if result.wasDeferred {
-                    publicationMessage = result.monitorID == nil
+                    confirmationMessage = result.monitorID == nil
                         ? L10n.text("composer.unreadable")
                         : L10n.text("composer.processing")
                 } else if let original = composer.quotedPost,
                           result.post?.quotedPost?.id.lowercased() != original.id.lowercased() {
-                    publicationMessage = L10n.text("composer.checkQuote")
+                    confirmationMessage = L10n.text("composer.checkQuote")
                 } else {
-                    publicationMessage = result.post == nil
+                    confirmationMessage = result.post == nil
                         ? L10n.text("composer.checkTimeline")
                         : L10n.text("post.published")
                 }
@@ -176,11 +182,11 @@ struct TimelineView: View {
             } checkTimeline: { returnToTimeline() } close: { isComposing = false }
         }
         .safeAreaInset(edge: .bottom) {
-            if let message = publicationMessage {
+            if let message = confirmationMessage {
                 HStack {
                     Label(message, systemImage: "checkmark.circle.fill")
                     Spacer()
-                    Button(L10n.text("action.close"), systemImage: "xmark") { publicationMessage = nil }
+                    Button(L10n.text("action.close"), systemImage: "xmark") { confirmationMessage = nil }
                         .labelStyle(.iconOnly)
                 }
                 .font(.subheadline).padding().background(.regularMaterial)
@@ -377,12 +383,12 @@ struct TimelineView: View {
 
     private func composeQuote(_ post: Post, replacingDraft: Bool = false) {
         guard let current = store.management.currentQuotablePost(post) else {
-            publicationMessage = L10n.text("quote.unavailable")
+            confirmationMessage = L10n.text("quote.unavailable")
             return
         }
         if replacingDraft { composer.reset() }
         composer.setQuote(current)
-        publicationMessage = nil
+        confirmationMessage = nil
         isComposing = true
     }
 
@@ -451,6 +457,8 @@ struct PostRow: View {
                     } label: { Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                     .accessibilityLabel(L10n.text("post.actions"))
                     .disabled(store.management.pending.contains(post.id))
+                } else if let target = ReportTarget(post: post, viewerID: store.currentPersonID) {
+                    ReportMenu(target: target)
                 }
             }
 

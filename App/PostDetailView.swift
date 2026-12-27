@@ -212,6 +212,7 @@ struct PostDetailView: View {
 
     private func commentRow(_ comment: Comment, depth: Int, parentUnavailable: Bool) -> some View {
         CommentRow(comment: comment,
+                   reportTarget: currentPost.flatMap { ReportTarget(post: $0, comment: comment, viewerID: store.currentPersonID) },
                    parent: parentComment(of: comment),
                    depth: depth, parentUnavailable: parentUnavailable,
                    canReply: comments.canWrite && currentPost?.postVisibility != "direct",

@@ -23,7 +23,9 @@ public final class CommentManagement {
     }
     public func current(_ comment: Comment) -> Comment? {
         let id = comment.id.lowercased()
-        return deleted.contains(id) ? nil : updates[id] ?? comment
+        guard !deleted.contains(id) else { return nil }
+        if comment.commentHidden == true { return comment }
+        return updates[id] ?? comment
     }
     public func ingest(_ comments: [Comment], ifRevision expected: Int) {
         guard expected == revision else { return }
