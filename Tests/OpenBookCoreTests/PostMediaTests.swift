@@ -82,10 +82,63 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         let decoded = try JSONDecoder().decode(Media.self, from: JSONSerialization.data(withJSONObject: media))
         #expect(decoded.mediaAltText == "The lake surrounded by mountains.")
 
+        #expect(decoded.mediaExif?.aperture == "f/2.8")
+        #expect(decoded.mediaExif?.sensitivity == "ISO 400")
+
         let attachment = try NewPostAttachment(filePart: part, altText: decoded.mediaAltText)
         let body = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(attachment)) as? [String: Any])
         #expect(body["mediaExif"] == nil)
         #expect(body["mediaAltText"] as? String == decoded.mediaAltText)
+    }
+
+    @Test func cameraSettingsPreserveUnitsAndHandleNumericFlashFlags() throws {
+        let data = Data(#"""
+        {
+          "make":"  FUJIFILM ", "model":"Fujifilm X-T50", "lensMake":"Fujinon", "lensModel":"XF 35mm",
+          "focalLength":"35", "focalLengthIn35mmFilm":"53 mm", "fNumber":"2.8",
+          "exposureTime":"1/250", "iso":"ISO 400", "exposureBiasValue":"+0.3", "flash":"16"
+        }
+        """#.utf8)
+        let settings = try JSONDecoder().decode(MediaExif.self, from: data)
+        #expect(settings.camera == "Fujifilm X-T50")
+        #expect(settings.lens == "Fujinon XF 35mm")
+        #expect(settings.focalLength == "35 mm")
+        #expect(settings.equivalent == "53 mm")
+        #expect(settings.aperture == "ƒ/2.8")
+        #expect(settings.shutter == "1/250 s")
+        #expect(settings.sensitivity == "ISO 400")
+        #expect(settings.compensation == "+0.3 EV")
+        #expect(settings.flash == L10n.text("image.exif.notFired"))
+
+        let partial = try JSONDecoder().decode(MediaExif.self, from: Data(
+            #"{"flash":"9","fNumber":"  ","make":"Leica","iso":false,"exposureTime":"1/60 s"}"#.utf8))
+        #expect(partial.flash == L10n.text("image.exif.fired"))
+        #expect(partial.aperture == nil)
+        #expect(partial.sensitivity == nil)
+        #expect(partial.shutter == "1/60 s")
+        #expect(partial.camera == "Leica")
+    }
+
+    @Test func cameraSettingsApplyTheLimitPerFieldInUnicodeScalars() throws {
+        let boundary = String(repeating: "e\u{301}", count: 64)
+        let data = try JSONEncoder().encode(["model": boundary, "lensModel": boundary + "X"])
+        let settings = try JSONDecoder().decode(MediaExif.self, from: data)
+        #expect(settings.camera == boundary)
+        #expect(settings.lens == nil)
+    }
+
+    @Test func unavailableCameraSettingsKeepTheAttachmentUsable() throws {
+        for raw: Any? in [nil, NSNull(), false, [], ["iso": "  ", "gps": "unknown", "flash": 1],
+                          ["model": String(repeating: "x", count: 129)]] {
+            var media: [String: Any] = [
+                "mediaId": mediaPostID, "mediaMimeType": "image/avif",
+                "mediaUrl": "https://example.org/a.avif", "mediaPreviewUrl": "https://example.org/b.avif"
+            ]
+            media["mediaExif"] = raw
+            let decoded = try JSONDecoder().decode(Media.self, from: JSONSerialization.data(withJSONObject: media))
+            #expect(decoded.mediaExif?.isEmpty != false)
+            #expect(decoded.id == mediaPostID)
+        }
     }
 
     private func setup() throws -> (String, APIClient, Credentials) {

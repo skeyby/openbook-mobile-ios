@@ -133,6 +133,11 @@ unavailable and hides the reply controls. Retry after a server upgrade.
 
 Open an image or profile photo for a closer look. On iOS, double-tap or pinch
 to zoom, drag to pan and swipe to dismiss when zoomed out. On Mac, images open in a separate viewer.
+
+For photos in posts and comments, select **ⓘ** to see camera, lens and exposure
+details. The button appears only when the instance shares shooting data for
+that photo. Tap it again on iPhone or click outside the popover on Mac to close it.
+
 Visible videos in posts and comments play inline muted. Use the controls for
 sound, playback and full screen. Videos stop when you scroll away or leave
 the screen. Retry explicitly if loading fails. A content warning keeps

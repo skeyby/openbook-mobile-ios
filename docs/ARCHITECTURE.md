@@ -161,6 +161,8 @@ Letture e decisioni sono serializzate. PATCH invia solo followStatus=accepted, D
 
 ## Visualizzatore degli allegati immagine
 
+`PostImageSelection` porta con sé solo i dati EXIF comunicati dal server per la singola immagine. Il pannello iOS e il popover macOS compaiono su richiesta, senza leggere i metadati dal file né effettuare altre chiamate. Il modello `MediaExif` riconosce gli 11 campi documentati, evita di duplicare marca e unità di misura e interpreta il primo bit del codice flash.
+
 Su iOS e macOS le immagini nei post, nei commenti, nei profili e nelle anteprime di chat e video usano allowedDynamicRange(.constrainedHigh) per contenere la luminosità accanto al testo. PostImageViewer usa .high. SwiftUI adatta la resa ai dati dell’immagine e alla gamma disponibile sullo schermo, senza dedurre il supporto HDR dall’estensione del file.
 
 PostRow e PersonView conservano una selezione locale PostImageSelection e presentano PostImageViewer tramite imageViewer(selection:). Il dettaglio profilo rende cliccabile l’avatar solo con URL HTTP/HTTPS valida senza credenziali; usa la foto restituita dall’API senza ricostruire URL di risoluzioni diverse. Il segnaposto senza foto resta decorativo. Su iOS fullScreenCover, su macOS sheet; la stessa card serve home, profili e dettaglio. La selezione contiene URL originale validato (o anteprima valida come fallback) e alt text. L’anteprima è un Button con stile plain, separato dalla navigazione al post; nessun caricamento dell’originale fino al tocco. Il content warning continua a controllare l’intero postBody, incluse anteprime e pulsante di apertura.

@@ -5,6 +5,7 @@ struct PostImageSelection: Identifiable {
     let id: String
     let url: URL
     let description: String
+    var exif: MediaExif? = nil
 }
 
 extension View {
@@ -23,6 +24,7 @@ struct PostImageViewer: View {
     let selection: PostImageSelection
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showDetails = false
     @State private var dragOffset: CGFloat = 0
     @State private var retryID = UUID()
     @State private var zoom = ImageZoom()
@@ -62,23 +64,60 @@ struct PostImageViewer: View {
             .contentShape(Rectangle())
             .clipped()
 
-            Button { dismiss() } label: {
-                Image(systemName: "xmark")
-                    .font(.headline)
-                    .frame(width: 44, height: 44)
-                    .background(.ultraThinMaterial, in: Circle())
+            HStack(spacing: 10) {
+                if let exif = selection.exif, !exif.isEmpty {
+                    control(showDetails ? "info.circle.fill" : "info.circle", label: L10n.text("image.exif.title")) {
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+                            showDetails.toggle()
+                        }
+                    }
+                    .accessibilityAddTraits(showDetails ? .isSelected : [])
+                    #if os(macOS)
+                    .popover(isPresented: $showDetails, arrowEdge: .bottom) {
+                        PhotoDetails(exif: exif)
+                            .frame(width: 336)
+                    }
+                    #endif
+                }
+                control("xmark", label: L10n.text("image.close")) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(.white)
-            .accessibilityLabel(L10n.text("image.close"))
-            .keyboardShortcut(.cancelAction)
             .padding(16)
         }
+        #if os(iOS)
+        .overlay(alignment: .bottom) {
+            if showDetails, let exif = selection.exif {
+                GeometryReader { proxy in
+                    PhotoDetails(exif: exif)
+                        .frame(maxWidth: 480, maxHeight: max(0, proxy.size.height - 92), alignment: .bottom)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+                .transition(.opacity)
+            }
+        }
+        #endif
         .preferredColorScheme(.dark)
-        .accessibilityAction(.escape) { dismiss() }
+        .accessibilityAction(.escape) {
+            if showDetails { showDetails = false } else { dismiss() }
+        }
         #if os(macOS)
         .frame(minWidth: 480, idealWidth: 900, minHeight: 360, idealHeight: 700)
         #endif
+    }
+
+    private func control(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 19, weight: .medium))
+                .frame(width: 44, height: 44)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .accessibilityLabel(label)
+        .help(label)
     }
 
     private func zoomableImage(_ image: Image, viewport: CGSize) -> some View {
@@ -168,5 +207,87 @@ struct PostImageViewer: View {
                 dragOffset = 0
             }
         }
+    }
+}
+
+private struct PhotoDetails: View {
+    let exif: MediaExif
+
+    var body: some View {
+        #if os(iOS)
+        ViewThatFits(in: .vertical) {
+            content.fixedSize(horizontal: false, vertical: true)
+            ScrollView { content }
+        }
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.12))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        #else
+        ViewThatFits(in: .vertical) {
+            content.fixedSize(horizontal: false, vertical: true)
+            ScrollView { content }.frame(height: 420)
+        }
+        .frame(maxHeight: 420)
+        .background(.black.opacity(0.35))
+        #endif
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "camera")
+                    .font(.title3)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(exif.camera ?? L10n.text("image.exif.title"))
+                        .font(.headline)
+                        .accessibilityLabel(exif.camera.map { L10n.text("image.exif.camera") + ", " + $0 }
+                                            ?? L10n.text("image.exif.title"))
+                        .accessibilityAddTraits(.isHeader)
+                    if let lens = exif.lens {
+                        Text(lens).font(.subheadline).foregroundStyle(.secondary)
+                            .accessibilityLabel(L10n.text("image.exif.lens") + ", " + lens)
+                    }
+                }
+            }
+
+            let settings = [exif.focalLength, exif.aperture, exif.shutter, exif.sensitivity].compactMap { $0 }
+            if !settings.isEmpty {
+                Text(settings.joined(separator: "  ·  "))
+                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .accessibilityLabel([
+                        exif.focalLength.map { L10n.text("image.exif.focal") + ", " + $0 },
+                        exif.aperture.map { L10n.text("image.exif.aperture") + ", " + $0 },
+                        exif.shutter.map { L10n.text("image.exif.shutter") + ", " + $0 },
+                        exif.sensitivity
+                    ].compactMap { $0 }.joined(separator: ". "))
+            }
+            if exif.equivalent != nil || exif.compensation != nil || exif.flash != nil {
+                Divider()
+                VStack(spacing: 6) {
+                    if let equivalent = exif.equivalent {
+                        detail(L10n.text("image.exif.equivalent"), value: equivalent)
+                    }
+                    if let compensation = exif.compensation {
+                        detail(L10n.text("image.exif.compensation"), value: compensation)
+                    }
+                    if let flash = exif.flash {
+                        detail(L10n.text("image.exif.flash"), value: flash)
+                    }
+                }
+                .font(.subheadline)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+    }
+
+    private func detail(_ label: String, value: String) -> some View {
+        LabeledContent(label, value: value)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityValue(value)
     }
 }

@@ -38,6 +38,12 @@ These commands check compilation without distribution credentials. For interacti
 
 ## Interactive smoke tests
 
+Open individual photos in posts and comments on both platforms. Check that
+**ⓘ** appears only for photos with usable EXIF data. Compare full and partial
+metadata, close the panel and verify zoom, pan and dismissal. Check large text
+and a narrow viewport for wrapping and scrolling. Verify that opening another
+photo does not carry over the previous photo’s details.
+
 Use a dedicated test account and record the platform/OS, relevant API revision and observed result. Only perform live mutations when authorized.
 
 - Connect to a reachable instance, complete browser authorization, relaunch to restore the session, and disconnect. Exercise canceled login and expired/revoked sessions.

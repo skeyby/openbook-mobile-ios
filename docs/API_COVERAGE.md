@@ -6,7 +6,7 @@ La fonte autorevole è il documento OpenAPI upstream. La revisione verificata da
 
 Le API restano sperimentali; verificare che l’istanza scelta le esponga.
 
-Il client accetta allegati con il campo opzionale `mediaExif` senza visualizzare i dati di scatto. In pubblicazione non invia valori espliciti in `NewPostAttachment.mediaExif`. Il file allegato può contenere metadati che il server può estrarre secondo le impostazioni di condivisione dell’account.
+Il visualizzatore di post e commenti mostra i dati di scatto disponibili in `mediaExif` su richiesta. Ignora campi sconosciuti, vuoti o non validi. In pubblicazione non invia valori espliciti in `NewPostAttachment.mediaExif`. Il file allegato può contenere metadati che il server può estrarre secondo le impostazioni di condivisione dell’account.
 
 Le richieste includono `Accept-Language` con la lingua dell’app. Le risposte possono indicare la lingua scelta tramite `Content-Language` e distinguere le rappresentazioni con `Vary: Authorization, Accept-Language`. Il client accetta anche risposte prive di questi header.
 

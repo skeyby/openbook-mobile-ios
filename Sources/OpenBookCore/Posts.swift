@@ -153,6 +153,64 @@ public struct Media: Decodable, Identifiable, Equatable, Sendable {
     public let mediaWidth: Int?
     public let mediaHeight: Int?
     public let mediaAltText: String?
+    public let mediaExif: MediaExif?
+}
+
+/// Only display fields advertised by the API. A bad optional field must not hide the photo.
+public struct MediaExif: Decodable, Equatable, Sendable {
+    private enum Field: String, CodingKey, CaseIterable {
+        case make, model, lensMake, lensModel, focalLength, focalLengthIn35mmFilm
+        case fNumber, exposureTime, iso, exposureBiasValue, flash
+    }
+
+    private let values: [Field: String]
+    public var isEmpty: Bool { values.isEmpty }
+
+    public init(from decoder: Decoder) throws {
+        var fields: [Field: String] = [:]
+        if let container = try? decoder.container(keyedBy: Field.self) {
+            for field in Field.allCases {
+                guard let raw = try? container.decode(String.self, forKey: field) else { continue }
+                let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !value.isEmpty && value.unicodeScalars.count <= 128 { fields[field] = value }
+            }
+        }
+        values = fields
+    }
+
+    private func equipment(_ make: Field, _ model: Field) -> String? {
+        guard let name = values[model] else { return values[make] }
+        guard let brand = values[make], !name.lowercased().hasPrefix(brand.lowercased()) else { return name }
+        return brand + " " + name
+    }
+
+    public var camera: String? { equipment(.make, .model) }
+    public var lens: String? { equipment(.lensMake, .lensModel) }
+
+    // Publishers can include units. Preserve those strings verbatim.
+    private func measurement(_ field: Field, prefix: String = "", suffix: String = "") -> String? {
+        guard let value = values[field] else { return nil }
+        let parts = value.split(separator: "/", omittingEmptySubsequences: false)
+        let limit = field == .exposureTime ? 2 : 1
+        guard parts.count <= limit, parts.allSatisfy({
+            Double($0.replacingOccurrences(of: ",", with: "."))?.isFinite == true
+        }) else { return value }
+        return prefix + value + suffix
+    }
+
+    public var focalLength: String? { measurement(.focalLength, suffix: " mm") }
+    public var equivalent: String? { measurement(.focalLengthIn35mmFilm, suffix: " mm") }
+    public var aperture: String? { measurement(.fNumber, prefix: "ƒ/") }
+    public var shutter: String? { measurement(.exposureTime, suffix: " s") }
+    public var sensitivity: String? { measurement(.iso, prefix: "ISO ") }
+    public var compensation: String? { measurement(.exposureBiasValue, suffix: " EV") }
+
+    public var flash: String? {
+        guard let value = values[.flash] else { return nil }
+        // Bit zero of the EXIF Flash tag indicates whether it fired.
+        guard let flags = UInt16(value) else { return value }
+        return flags & 1 == 1 ? L10n.text("image.exif.fired") : L10n.text("image.exif.notFired")
+    }
 }
 
 public struct Location: Decodable, Sendable {

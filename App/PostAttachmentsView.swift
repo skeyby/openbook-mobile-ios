@@ -11,7 +11,8 @@ struct PostAttachmentsView: View {
                let imageURL = safeImageURL(media.mediaUrl) ?? safeImageURL(media.mediaPreviewUrl) {
                 Button {
                     selection = PostImageSelection(id: media.id, url: imageURL,
-                                                     description: media.mediaAltText ?? L10n.text("image.attached"))
+                                                     description: media.mediaAltText ?? L10n.text("image.attached"),
+                                                     exif: media.mediaExif)
                 } label: {
                     if let preview = safeImageURL(media.mediaPreviewUrl) {
                         AsyncImage(url: preview) { phase in
