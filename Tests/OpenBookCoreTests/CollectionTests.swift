@@ -34,6 +34,24 @@ private final class CollectionProtocol: URLProtocol, @unchecked Sendable {
         let mode = request.value(forHTTPHeaderField: "X-Collection-Fixture")
         var collection = try object("collection")
         let path = "/rest/v1/collections/\(firstCollection)"
+        if url.path == "/rest/v1/me/blocks" {
+            if mode == "legacy" { return (404, Data(), [:]) }
+            guard request.httpMethod == "GET", query.contains(.init(name: "limit", value: "20")) else {
+                return (400, Data(), [:])
+            }
+            var owner = collection["collectionOwner"] as! [String: Any]
+            let last = query.contains(.init(name: "after", value: firstCollection))
+            owner["personId"] = last ? secondCollection : firstCollection
+            let link = last ? [:] : ["Link": "<?limit=20&after=\(firstCollection)>; rel=\"next\""]
+            return (200, try JSONSerialization.data(withJSONObject: [owner]), link)
+        }
+        if url.path == "/rest/v1/persons/\(firstCollection)/block" {
+            guard request.httpBody == nil, request.httpBodyStream == nil,
+                  ["PUT", "DELETE", "GET"].contains(request.httpMethod ?? "") else { return (400, Data(), [:]) }
+            if mode == "missing" { return (404, Data(), [:]) }
+            let state = ["blocking": request.httpMethod == "PUT" && mode != "mismatch", "blockedBy": mode == "mutual"]
+            return (200, try JSONSerialization.data(withJSONObject: state), [:])
+        }
         if url.path == "/rest/v1/me/collections" {
             guard query.contains(.init(name: "postId", value: collectionPost)),
                   query.contains(.init(name: "limit", value: "20")) else { return (400, Data(), [:]) }
@@ -123,6 +141,93 @@ private final class CollectionProtocol: URLProtocol, @unchecked Sendable {
         let token = try JSONDecoder().decode(TokenResponse.self, from: Data(#"{"access_token":"fixture","token_type":"Bearer","expires_in":3600}"#.utf8))
         let credentials = try Credentials(instance: Instance("https://example.org"), clientID: "client", token: token)
         return (APIClient(session: URLSession(configuration: configuration)), credentials)
+    }
+
+    @Test func blockedPeopleFollowLinkAndResetWithSession() async throws {
+        let (api, auth) = try setup()
+        let blocks = PersonBlocks(api: api)
+        await blocks.load(reset: true) { auth }
+        #expect(blocks.blocking(firstCollection))
+        #expect(!blocks.blocking(secondCollection))
+        await blocks.load(reset: false) { auth }
+        #expect(blocks.pages.items.map(\.id) == [firstCollection, secondCollection])
+        #expect(blocks.blocking(secondCollection))
+        blocks.reset()
+        #expect(blocks.canInteract(firstCollection))
+        #expect(blocks.pages.items.isEmpty)
+    }
+
+    @Test func unblockingDoesNotClearIncomingRestriction() async throws {
+        let (api, auth) = try setup("mutual")
+        let blocks = PersonBlocks(api: api)
+        await blocks.refresh(id: firstCollection) { auth }
+        #expect(!blocks.blocking(firstCollection) && blocks.restricted(firstCollection))
+        try await blocks.set(true, id: firstCollection, viewerID: secondCollection) { auth }
+        #expect(blocks.blocking(firstCollection))
+        try await blocks.set(false, id: firstCollection, viewerID: secondCollection) { auth }
+        #expect(!blocks.blocking(firstCollection))
+        #expect(!blocks.canInteract(firstCollection))
+    }
+
+    @Test func missingPersonAndContradictoryResponseDoNotConfirmBlock() async throws {
+        for mode in ["missing", "mismatch"] {
+            let (api, auth) = try setup(mode)
+            let blocks = PersonBlocks(api: api)
+            do {
+                try await blocks.set(true, id: firstCollection, viewerID: secondCollection) { auth }
+                Issue.record("Unexpected block success")
+            } catch {
+                #expect(!blocks.unsupported && blocks.canInteract(firstCollection))
+                #expect(blocks.revision == 0)
+            }
+        }
+    }
+
+    @Test func oldInstanceDisablesBlocksWithoutDisablingInteractions() async throws {
+        let (api, auth) = try setup("legacy")
+        let blocks = PersonBlocks(api: api)
+        await blocks.load(reset: true) { auth }
+        #expect(blocks.unsupported && blocks.canInteract(firstCollection))
+        await blocks.refresh(id: firstCollection) { Issue.record("Unexpected status probe"); return auth }
+        blocks.reset()
+        #expect(!blocks.unsupported)
+    }
+
+    @Test func sessionChangeInvalidatesSuspendedBlock() async throws {
+        let (api, auth) = try setup()
+        let blocks = PersonBlocks(api: api)
+        do {
+            try await blocks.set(true, id: firstCollection, viewerID: secondCollection) {
+                blocks.reset()
+                return auth
+            }
+            Issue.record("Stale write accepted")
+        } catch is CancellationError {
+            #expect(blocks.canInteract(firstCollection))
+        }
+    }
+
+    @Test func paginatedListCannotUndoNewerProfileStatus() async throws {
+        let (api, auth) = try setup()
+        let blocks = PersonBlocks(api: api)
+        await blocks.load(reset: true) { auth }
+        #expect(blocks.blocking(firstCollection))
+        await blocks.refresh(id: firstCollection) { auth }
+        #expect(!blocks.blocking(firstCollection))
+        await blocks.load(reset: false) { auth }
+        #expect(blocks.canInteract(firstCollection))
+        #expect(blocks.blocking(secondCollection))
+    }
+
+    @Test func staleStatusCannotUndoConfirmedBlock() async throws {
+        let (api, auth) = try setup()
+        let blocks = PersonBlocks(api: api)
+        await blocks.refresh(id: firstCollection) {
+            try await blocks.set(true, id: firstCollection, viewerID: secondCollection) { auth }
+            return auth
+        }
+        #expect(blocks.blocking(firstCollection))
+        #expect(blocks.revision == 1)
     }
 
     @Test func pickerUsesNextLinkAndPreservesFilterAndMembership() async throws {

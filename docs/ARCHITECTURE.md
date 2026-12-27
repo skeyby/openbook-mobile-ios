@@ -230,6 +230,12 @@ Il menu di rilancio dei post e le barre di profili e hashtag aprono la scelta de
 
 La ricerca destinatario usa la ricerca profili con debounce ed esclude il proprio account. La busta sul profilo e la selezione del destinatario riaprono le conversazioni note nella sessione. In assenza di una corrispondenza, il primo invio usa la persona e il server determina la conversazione. Le notifiche di messaggi e condivisioni aprono la chat e cercano il messaggio nelle ultime cinque pagine. La lettura della chat conferma anche le relative notifiche. Le conferme locali distinguono messaggi successivi con lo stesso ID di notifica.
 
+## Blocco degli account
+
+`PersonBlocks` mantiene lo stato per sessione. L’elenco paginato conosce solo i blocchi in uscita. Il profilo e la chat verificano entrambe le direzioni senza richieste aggiuntive per ogni autore della timeline. Una risposta 404, 405 o 501 alla prima pagina nasconde i comandi sulle istanze precedenti. Un errore sul singolo profilo conserva lo stato noto.
+
+Le modifiche richiedono conferma, sono serializzate per account e invalidano letture precedenti e cursori. La risposta confermata aggiorna feed, follow e notifiche. I permessi della conversazione vengono invalidati conservando gli identificativi delle chat per ritrovare le bozze. Le conferme di lettura e le decisioni in corso su altre richieste di follow restano valide. Lo storico della chat resta leggibile. L’invio richiede anche il consenso del server nella conversazione. Le istanze remote potrebbero ignorare il blocco.
+
 ## Segnalazioni di post e commenti
 
 `ReportTarget` verifica identità, autore originale, visibilità e appartenenza del commento al post. Sono esclusi messaggi diretti, contenuti propri, autori eliminati e commenti nascosti. Il modulo riceve soltanto il riferimento all’autore e gli identificativi necessari, senza ricreare il corpo protetto da CW o i suoi allegati.

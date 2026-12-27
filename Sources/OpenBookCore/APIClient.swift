@@ -504,6 +504,29 @@ public struct APIClient: Sendable {
         return authorizedRequest(path: "/rest/v1/posts/\(id)\(suffix)", credentials: credentials)
     }
 
+    public func blockedPeople(next: URL?, credentials: Credentials) async throws -> CollectionPage<PersonReference> {
+        try await loadUUIDPage(path: "/rest/v1/me/blocks", filter: nil, next: next, credentials: credentials)
+    }
+
+    public func blockStatus(id: String, credentials: Credentials) async throws -> PersonBlock {
+        let request = try personRequest(id: id, suffix: "/block", credentials: credentials)
+        return try await readBlock(request)
+    }
+
+    public func setBlock(id: String, blocking: Bool, credentials: Credentials) async throws -> PersonBlock {
+        var request = try personRequest(id: id, suffix: "/block", credentials: credentials)
+        request.httpMethod = blocking ? "PUT" : "DELETE"
+        let state = try await readBlock(request)
+        guard state.blocking == blocking else { throw OpenBookError.message(L10n.text("block.unconfirmed")) }
+        return state
+    }
+
+    private func readBlock(_ request: URLRequest) async throws -> PersonBlock {
+        let (state, response): (PersonBlock, HTTPURLResponse) = try await decode(request)
+        guard response.statusCode == 200 else { throw OpenBookError.message(L10n.text("block.unconfirmed")) }
+        return state
+    }
+
     public func follow(id: String, credentials: Credentials) async throws -> Follow {
         try await decode(personRequest(id: id, suffix: "/follow", credentials: credentials)).0
     }

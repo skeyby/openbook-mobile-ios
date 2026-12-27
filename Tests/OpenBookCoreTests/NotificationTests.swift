@@ -211,6 +211,17 @@ private final class NotificationProtocol: URLProtocol, @unchecked Sendable {
         #expect(inbox.pages.status == nil)
     }
 
+    @Test func invalidatingAfterBlockPreservesReadAcknowledgements() async throws {
+        let auth = try credentials()
+        let inbox = NotificationInbox(api: api())
+        await inbox.load(reset: true) { auth }
+        let item = try #require(inbox.pages.items.first)
+        await inbox.markRead(item) { auth }
+        inbox.invalidateAfterBlock()
+        #expect(!inbox.pages.hasLoaded && inbox.unreadCount == nil)
+        #expect(inbox.isRead(item))
+    }
+
     @Test func acknowledgedWriteChangesReadStateAndRereadsCount() async throws {
         let auth = try credentials()
         let inbox = NotificationInbox(api: api())

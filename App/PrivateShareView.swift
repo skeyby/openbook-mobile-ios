@@ -34,6 +34,9 @@ struct PrivateShareSheet: View {
             Group {
                 if let contact {
                     compose(contact)
+                        .task(id: contact.id) {
+                            await store.blocks.refresh(id: contact.id.uuidString) { try await store.authorizedCredentials() }
+                        }
                 } else if store.conversations.messagingUnavailable {
                     ContentUnavailableView(L10n.text("messages.unavailable"), systemImage: "envelope")
                 } else if store.currentPersonID != nil && store.conversations.hasLoaded {
@@ -102,9 +105,12 @@ struct PrivateShareSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(text.unicodeScalars.count > 5000)
+                .disabled(text.unicodeScalars.count > 5000 || !store.blocks.canInteract(recipient.id.uuidString))
                 .confirmationDialog(L10n.text("messages.uncertain"), isPresented: $confirmRetry) {
                     Button(L10n.text("action.resend")) { Task { await send(recipient) } }
+                }
+                if !store.blocks.canInteract(recipient.id.uuidString) {
+                    Text(L10n.text("block.unavailable")).font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .disabled(sending || delivered)
@@ -150,6 +156,7 @@ struct PrivateShareSheet: View {
         do {
             let auth = try await store.authorizedCredentials()
             guard revision == store.sessionRevision else { return }
+            guard store.blocks.canInteract(recipient.id.uuidString) else { return }
             let sent = try await store.api.sendMessage(text, to: destination, share: share, credentials: auth)
             guard revision == store.sessionRevision else { return }
             delivered = true

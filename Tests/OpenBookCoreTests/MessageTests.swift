@@ -121,6 +121,18 @@ private final class MessageTransport: URLProtocol, @unchecked Sendable {
         }
     }
 
+    @MainActor @Test func unblockingInvalidatesCachedPermissionsButKeepsDraftDestination() async throws {
+        let pages = CollectionPages<Conversation>()
+        let page = try await api().conversations(next: nil, credentials: credentials())
+        await pages.load(reset: true) { _ in page }
+        var ids: [UUID: UUID] = [:]
+        #expect(pages.items.first?.canSend == false)
+        let fresh = pages.afterBlockChange(personID: fixtureID(7), viewer: fixtureID(1), chatIDs: &ids)
+        #expect(!fresh.hasLoaded && fresh.items.isEmpty)
+        let contact = try #require(UUID(uuidString: fixtureID(7)))
+        #expect(ids[contact] == chatID)
+    }
+
     @Test func listDetailAndReadPosition() async throws {
         let auth = try credentials()
         let client = api()

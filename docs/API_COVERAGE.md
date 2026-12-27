@@ -40,6 +40,10 @@ Tutti i percorsi REST sotto `/rest/v1`; OAuth e discovery alla radice.
 | PUT/DELETE /collections/{collectionId}/posts/{postId} e /persons/{personId} | Aggiunta e rimozione della singola voce, confermate con `204` |
 | GET /posts/{postId} | Dettaglio e rilettura di reazioni/conteggi |
 | GET /posts/{postId}/comments | Tutti i livelli di risposta, ordine asc, thread annidati, scroll infinito e Link validato |
+| GET /me/blocks | Blocchi in uscita, paginati tramite Link con cursore UUID. La prima pagina verifica la disponibilità sulla singola istanza. |
+| GET /persons/{personId}/block | Stato nelle due direzioni sul profilo e nella conversazione. |
+| PUT /persons/{personId}/block | Blocco senza corpo, con rimozione dei follow e delle richieste reciproche. |
+| DELETE /persons/{personId}/block | Sblocco senza ripristinare i follow. Rimane valido un eventuale blocco ricevuto. |
 | POST /posts/{postId}/reports | Segnalazione alla moderazione locale del post originale, anche se rilanciato |
 | POST /posts/{postId}/comments/{commentId}/reports | Segnalazione di un commento al post indicato, comprese le risposte |
 | POST /posts/{postId}/comments | Testo e parent opzionale, senza upload o audience separata |

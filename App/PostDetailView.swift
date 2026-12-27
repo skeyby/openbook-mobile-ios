@@ -14,6 +14,7 @@ struct PostDetailView: View {
     @State private var deletionBlocked = false
     @State private var revealedComments = false
     @State private var notice: String?
+    @State private var blockRevision: Int?
     @State private var focusedComment: Comment?
     @State private var focusMessage: String?
     @State private var isLoadingFocus = false
@@ -25,14 +26,16 @@ struct PostDetailView: View {
         _comments = State(initialValue: CommentFeed(postID: postID, api: api))
     }
     private var currentPost: Post? { detail.post.flatMap { store.management.current($0) } }
-    private var commentsAllowed: Bool { currentPost.map { !$0.postCW || revealedComments } ?? false }
+    private var commentsAllowed: Bool { currentPost.map { !store.blocks.restricted($0.postAuthor.id) && (!$0.postCW || revealedComments) } ?? false }
     private var visibleComments: [Comment] { comments.comments.compactMap { store.comments.current($0) } }
     private var threadRows: [CommentThread.Row] { CommentThread.rows(in: visibleComments) }
 
     var body: some View {
         Group {
             if let post = detail.post {
-                if let current = store.management.current(post) {
+                if store.blocks.restricted(post.postAuthor.id) {
+                    BlockNotice(id: post.postAuthor.id, name: post.postAuthor.personName).padding()
+                } else if let current = store.management.current(post) {
                     ScrollViewReader { scroll in
                         List {
                             Section {
@@ -88,7 +91,12 @@ struct PostDetailView: View {
             Button(L10n.text("post.refresh"), systemImage: "arrow.clockwise") { Task { await load() } }
                 .disabled(detail.isLoading || comments.isLoading || store.management.deleted.contains(detail.postID))
         }
-        .task { if detail.post == nil { await load() } }
+        .task(id: store.blocks.revision) {
+            let changed = blockRevision != nil && blockRevision != store.blocks.revision
+            blockRevision = store.blocks.revision
+            if changed { focusedComment = nil }
+            if detail.post == nil || changed { await load() }
+        }
         .task(id: commentsAllowed) {
             guard commentsAllowed else { return }
             if !comments.hasLoaded { await loadComments(reset: true) }

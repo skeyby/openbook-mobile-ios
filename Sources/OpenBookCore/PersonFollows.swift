@@ -26,6 +26,12 @@ public final class PersonFollows {
         states = [:]; pending = []; errors = [:]
     }
 
+    public func clearRelationship(_ id: String) {
+        revision += 1
+        states[id.lowercased()] = Follow(followStatus: FollowStatus.none.rawValue)
+        errors[id.lowercased()] = nil
+    }
+
     public func ingest(_ members: [CollectionPerson], ifRevision expected: Int) {
         guard expected == revision else { return }
         for member in members {

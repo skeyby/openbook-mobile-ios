@@ -277,3 +277,18 @@ extension CollectionPage where Item == Conversation {
         return CollectionPage(items: items + older, next: pages.next)
     }
 }
+
+extension CollectionPages where Item == Conversation {
+    /// Discard stale send permissions and in-flight reads. Preserve chat IDs for existing drafts.
+    public func afterBlockChange(personID: String, viewer: String, chatIDs: inout [UUID: UUID]) -> CollectionPages<Conversation> {
+        guard isLoading || items.contains(where: {
+            $0.recipient(for: viewer)?.id.lowercased() == personID.lowercased()
+        }) else { return self }
+        for chat in items {
+            if let person = chat.recipient(for: viewer), let id = UUID(uuidString: person.id) {
+                chatIDs[id] = chat.conversationId
+            }
+        }
+        return CollectionPages()
+    }
+}

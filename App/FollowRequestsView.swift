@@ -29,7 +29,8 @@ struct FollowRequestsView: View {
                             if requests.changingID == person.id.lowercased() { ProgressView().controlSize(.small) }
                         }
                         .buttonStyle(.bordered)
-                        .disabled(requests.isLoading || requests.isChanging || requests.requiresReload)
+                        .disabled(requests.isLoading || requests.isChanging || requests.requiresReload
+                                  || !store.blocks.canInteract(person.id))
                         .accessibilityElement(children: .contain)
                         .accessibilityLabel(L10n.text("request.from", person.personName))
                     }.disabled(person.isDeleted).padding(.vertical, 6)

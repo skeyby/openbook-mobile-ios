@@ -104,6 +104,16 @@ private final class RequestProtocol: URLProtocol, @unchecked Sendable {
         #expect(RequestBackend.shared.state(key).valid)
     }
 
+    @Test func blockDoesNotCancelAnotherPendingDecision() async throws {
+        let (_, _, credentials, model) = try setup()
+        await model.load(reset: true) { credentials }
+        let accepted = await model.decide(personID: requesterIDs[0], accept: true) {
+            model.invalidateAfterBlock(personID: requesterIDs[1])
+            return credentials
+        }
+        #expect(accepted && model.people.isEmpty && !model.isChanging)
+    }
+
     @Test(arguments: [true, false]) func removesOnlyConfirmedDecisions(accept: Bool) async throws {
         let (key, _, credentials, model) = try setup()
         await model.load(reset: true) { credentials }

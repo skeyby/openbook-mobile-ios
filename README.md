@@ -57,6 +57,8 @@ On iPhone, pull down to refresh the home feed or choose **Menu account → Aggio
 
 **Aggiungi località al post** is off for each new draft. Turning it on requests a one-time location reading while the app is in use. The coordinates are sent to the connected instance when you publish so it can associate a nearby city. You can turn the switch off to remove them from the draft.
 
+On supported instances, block an account from the profile, post, comment or conversation menu. Manage outgoing blocks in **Settings → Blocked accounts**. Blocking removes follows and pending requests in both directions. Unblocking does not restore them. Previous messages remain readable.
+
 Use the **…** menu on another person's post or comment to report it to your instance's moderation team. Choose a reason and optionally add up to 1,000 characters of context. Reporting does not hide the content or block the author.
 
 Comments appear under the post in its detail screen and load more as you scroll. On instances without the comment endpoints, the app shows a non-blocking availability message and hides comment creation/replies; a manual retry can detect support after a server upgrade. Use **Scrivi un commento** or **Rispondi**; the comment inherits the post’s visibility. The menu on your own comments offers editing and deletion. Deleting a parent preserves its published replies, and unavailable parents are not hidden or treated as empty conversations. Post and comment creation require a verified account email; if verification is needed, the app preserves the draft and explains how to proceed on the instance website. The existing login remains usable after verification.

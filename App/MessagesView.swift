@@ -151,6 +151,7 @@ struct ConversationView: View {
     @State private var latestVisible: UUID?
     @State private var confirmed: UUID?
     @State private var nextDetailRefresh = ContinuousClock.now
+    @State private var blockCheck = 0
     @State private var detailRevision = 0
     @State private var atBottom = true
     @State private var rowHeights: [UUID: CGFloat] = [:]
@@ -180,19 +181,34 @@ struct ConversationView: View {
                     }
                     .padding(.horizontal).padding(.bottom, 8)
                 } else {
-                    Button { navigation.path.append(.person(person.id)) } label: {
-                        HStack {
-                            Avatar(url: person.personAvatar, size: 34)
-                            VStack(alignment: .leading) {
-                                Text(person.personName).font(.headline)
-                                Text(person.handle).font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Button { navigation.path.append(.person(person.id)) } label: {
+                            HStack {
+                                Avatar(url: person.personAvatar, size: 34)
+                                VStack(alignment: .leading) {
+                                    Text(person.personName).font(.headline)
+                                    Text(person.handle).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                             }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                            .contentShape(Rectangle())
                         }
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        if !store.blocks.unsupported {
+                            Menu {
+                                BlockButton(id: person.id, name: person.personName)
+                            } label: {
+                                Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44)
+                            }
+                            .accessibilityLabel(L10n.text("block.options"))
+                            #if os(macOS)
+                            .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            #endif
+                            .fixedSize()
+                        }
                     }
-                    .buttonStyle(.plain)
                     .padding(.horizontal).padding(.bottom, 8)
                 }
                 Divider()
@@ -219,6 +235,8 @@ struct ConversationView: View {
                 if conversation.recipient(for: account)?.isDeleted == true {
                     Label(L10n.text("conversation.deleted"), systemImage: "lock")
                         .font(.footnote).foregroundStyle(.secondary).padding()
+                } else if let person = conversation.recipient(for: account), !store.blocks.canInteract(person.id) {
+                    BlockNotice(id: person.id, name: person.personName).padding()
                 } else if conversation.canSend {
                     MessageComposerBar(draft: draft, send: send)
                 } else {
@@ -246,6 +264,16 @@ struct ConversationView: View {
                 }
                 do { try await Task.sleep(for: .seconds(10)) } catch { return }
             }
+        }
+        .task(id: blockCheck) {
+            guard active, let person = conversation?.recipient(for: account), !person.isDeleted else { return }
+            await store.blocks.refresh(id: person.id) { try await credentials() }
+        }
+        .onChange(of: store.blocks.revision) {
+            detailRevision += 1
+            nextDetailRefresh = .now
+            if refreshInFlight || history.fetching { refreshAfterSend = true }
+            else { Task { await refresh(silent: true) } }
         }
         .task(id: active && !seeking ? latestVisible : nil) {
             guard active, !seeking, latestVisible != nil, !readError else { return }
@@ -387,6 +415,7 @@ struct ConversationView: View {
                 if revision == detailRevision || recipient.isDeleted {
                     apply(detail)
                     nextDetailRefresh = .now + .seconds(60)
+                    blockCheck += 1
                     confirmed = detail.conversationLastReadMessageId
                 }
             }
@@ -482,13 +511,18 @@ struct ConversationView: View {
         }
     }
 
+    private var canSendToRecipient: Bool {
+        guard let conversation, conversation.canSend, let person = conversation.recipient(for: account) else { return false }
+        return store.blocks.canInteract(person.id)
+    }
+
     private func send() async {
-        guard active, !draft.sending, conversation?.canSend == true else { return }
+        guard active, !draft.sending, canSendToRecipient else { return }
         draft.sending = true
         defer { draft.sending = false }
         do {
             let auth = try await credentials()
-            guard active, conversation?.canSend == true else { return }
+            guard active, canSendToRecipient else { return }
             _ = try await store.api.sendMessage(draft.text, to: .conversation(id), credentials: auth)
             guard session == store.sessionRevision else { return }
             draft.text = ""
@@ -635,7 +669,7 @@ struct MessageSearchView: View {
             else { navigation.path.append(.newMessage(contact)) }
         } label: { contact.label }
         .buttonStyle(.plain)
-        .disabled(select != nil && !canSend)
+        .disabled(select != nil && (!canSend || !store.blocks.canInteract(contact.id.uuidString)))
     }
 
     var body: some View {
@@ -719,7 +753,9 @@ struct NewMessageView: View {
             if let error = draft.error {
                 Text(error).font(.footnote).foregroundStyle(.secondary).padding(.horizontal)
             }
-            if ready && !delivered {
+            if !store.blocks.canInteract(contact.id.uuidString) {
+                BlockNotice(id: contact.id.uuidString, name: contact.name).padding()
+            } else if ready && !delivered {
                 MessageComposerBar(draft: draft, send: send)
             }
         }
@@ -727,7 +763,10 @@ struct NewMessageView: View {
         .frame(maxWidth: .infinity)
         .navigationTitle(L10n.text("messages.new"))
         .modifier(BackNavigation())
-        .task { await prepare() }
+        .task {
+            await store.blocks.refresh(id: contact.id.uuidString) { try await store.authorizedCredentials() }
+            await prepare()
+        }
         .onChange(of: store.conversations.hasLoaded) {
             if store.conversations.hasLoaded && !ready { Task { await prepare() } }
         }
@@ -777,6 +816,7 @@ struct NewMessageView: View {
         do {
             let credentials = try await store.authorizedCredentials()
             guard session == store.sessionRevision else { return }
+            guard store.blocks.canInteract(contact.id.uuidString) else { return }
             let sent = try await store.api.sendMessage(draft.text, to: .person(contact.id), credentials: credentials)
             guard session == store.sessionRevision else { return }
             draft.text = ""

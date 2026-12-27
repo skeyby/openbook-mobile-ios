@@ -105,6 +105,15 @@ public final class NotificationInbox {
         countUnavailable = false
     }
 
+    /// Restart pagination and polling without discarding acknowledged or in-flight reads.
+    public func invalidateAfterBlock() {
+        readRevision += 1
+        pages = CollectionPages()
+        unreadCount = nil
+        countRequest = nil
+        lastCountAttempt = nil
+    }
+
     public func isRead(_ notification: InboxNotification) -> Bool {
         notification.notificationRead || confirmedRead.contains(notification.readKey)
     }

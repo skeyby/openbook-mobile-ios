@@ -90,8 +90,8 @@ struct NotificationsView: View {
                 PostRefreshButton(isDisabled: inbox.pages.isLoading || inbox.isMarkingRead) { await load(true) }
             }
         }
-        .task {
-            if !opened {
+        .task(id: inbox.isMarkingRead) {
+            if !opened && !inbox.isMarkingRead {
                 await load(true)
                 if !Task.isCancelled { opened = true }
             }

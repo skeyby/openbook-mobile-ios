@@ -27,6 +27,15 @@ public final class IncomingFollowRequests {
         isLoading = false; changingID = nil; errorMessage = nil; requiresReload = false; seenCursors = []
     }
 
+    public func invalidateAfterBlock(personID: String) {
+        if isChanging {
+            // Keep an unrelated decision in flight and its eventual outcome.
+            people.removeAll { $0.id.lowercased() == personID.lowercased() }
+        } else {
+            reset()
+        }
+    }
+
     public func load(reset: Bool, credentials: () async throws -> Credentials) async {
         guard !isLoading, !isChanging, reset || (hasNext && !requiresReload) else { return }
         let session = generation

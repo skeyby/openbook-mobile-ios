@@ -21,7 +21,9 @@ struct CommentRow: View {
                 Text(parent.map { L10n.text("comment.inReplyTo", $0.commentAuthor.personName) } ?? L10n.text("comment.parentUnavailable"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if comment.commentHidden == true {
+            if store.blocks.restricted(comment.commentAuthor.id) && comment.commentHidden != true {
+                Label(L10n.text("block.hidden"), systemImage: "eye.slash").foregroundStyle(.secondary)
+            } else if comment.commentHidden == true {
                 Text(comment.commentAuthor.personName).font(.headline)
                 Text(comment.commentContent).foregroundStyle(.secondary)
             } else {

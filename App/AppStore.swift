@@ -16,6 +16,7 @@ final class AppStore: ObservableObject {
     let comments = CommentManagement()
     let publications = PostPublications()
     let follows = PersonFollows()
+    let blocks: PersonBlocks
     let hashtagFollows = HashtagFollows()
     let incomingFollowRequests = IncomingFollowRequests()
     let collectionMembership = CollectionMembership()
@@ -28,7 +29,7 @@ final class AppStore: ObservableObject {
     @Published private(set) var instanceMetadataError: String?
     private var instanceMetadataRevision = 0
     private var isLoadingInstance = false
-    private(set) var conversations = CollectionPages<Conversation>()
+    @Published private(set) var conversations = CollectionPages<Conversation>()
     private var chatIDs: [UUID: UUID] = [:]
 
     func rememberConversation(_ id: UUID, with person: UUID) {
@@ -59,6 +60,7 @@ final class AppStore: ObservableObject {
     private let renewal = CredentialRenewal()
 
     init() {
+        blocks = PersonBlocks(api: api)
         do { credentials = try keychain.load() }
         catch { errorMessage = error.localizedDescription }
     }
@@ -96,6 +98,7 @@ final class AppStore: ObservableObject {
             comments.reset()
             publications.reset()
             follows.reset()
+            blocks.reset()
             hashtagFollows.reset()
             incomingFollowRequests.reset()
             collectionMembership.reset()
@@ -127,6 +130,7 @@ final class AppStore: ObservableObject {
             comments.reset()
             publications.reset()
             follows.reset()
+            blocks.reset()
             hashtagFollows.reset()
             incomingFollowRequests.reset()
             collectionMembership.reset()
@@ -203,6 +207,36 @@ final class AppStore: ObservableObject {
         } catch {
             if generation == sessionGeneration, currentPersonID == nil, !Task.isCancelled {
                 identityError = error.localizedDescription
+            }
+        }
+    }
+
+    func loadBlocks(reset: Bool) async {
+        await blocks.load(reset: reset) { try await self.authorizedCredentials() }
+    }
+
+    func changeBlock(_ request: BlockRequest) async {
+        guard request.session == sessionGeneration else { return }
+        if currentPersonID == nil { await loadCurrentPerson() }
+        guard request.session == sessionGeneration,
+              !follows.pending.contains(request.id), incomingFollowRequests.changingID != request.id else { return }
+        do {
+            try await blocks.set(request.blocking, id: request.id, viewerID: currentPersonID) {
+                try await self.authorizedCredentials()
+            }
+            guard request.session == sessionGeneration else { return }
+            follows.clearRelationship(request.id)
+            incomingFollowRequests.invalidateAfterBlock(personID: request.id)
+            notificationInbox.invalidateAfterBlock()
+            if let viewer = currentPersonID {
+                conversations = conversations.afterBlockChange(personID: request.id, viewer: viewer, chatIDs: &chatIDs)
+            }
+        } catch {
+            guard request.session == sessionGeneration else { return }
+            if case OpenBookError.http(let status, _) = error, [404, 405, 422, 501].contains(status) {
+                errorMessage = L10n.text("block.unavailable")
+            } else {
+                errorMessage = L10n.text("block.unconfirmed")
             }
         }
     }

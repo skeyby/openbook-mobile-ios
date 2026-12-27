@@ -272,11 +272,17 @@ struct PersonView: View {
 
     @EnvironmentObject private var store: AppStore
     let target: Target
+    private struct ProfileLoad: Equatable {
+        let target: Target
+        let blockRevision: Int
+    }
+
     @State private var person: Person?
     @State private var errorMessage: String?
     @State private var isLoading = false
     @State private var activeImage: PostImageSelection?
     @State private var showCollections = false
+    @State private var shareProfile = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var confirmFollowRemoval = false
     @State private var profileCollections = CollectionPages<SavedCollection>()
@@ -368,21 +374,50 @@ struct PersonView: View {
         }
         .navigationTitle(target == .mine ? L10n.text("profile.mine") : L10n.text("profile.title"))
         .toolbar {
-            if !store.conversations.messagingUnavailable {
+            if let person, let id = UUID(uuidString: person.id) {
                 ToolbarItem {
-                    if let person, let id = UUID(uuidString: person.id) { PrivateShareMenu(share: .person(id)) }
+                    if supportsBlock(person), !store.blocks.unsupported {
+                        Menu {
+                            if !store.conversations.messagingUnavailable && store.blocks.canInteract(person.id) {
+                                Button(L10n.text("share.private"), systemImage: "envelope") { shareProfile = true }
+                                Divider()
+                            }
+                            BlockButton(id: person.id, name: person.personProfile.personName)
+                        } label: { Label(L10n.text("block.options"), systemImage: "ellipsis") }
+                    } else if !store.conversations.messagingUnavailable {
+                        PrivateShareMenu(share: .person(id))
+                    }
                 }
             }
         }
+        .sheet(isPresented: $shareProfile) {
+            if let person, let id = UUID(uuidString: person.id) { PrivateShareSheet(share: .person(id)) }
+        }
         .modifier(BackNavigation())
         .imageViewer(selection: $activeImage)
-        .task(id: target) { _ = await load() }
+        .task(id: ProfileLoad(target: target, blockRevision: store.blocks.revision)) { _ = await load() }
+    }
+
+    private func supportsBlock(_ person: Person) -> Bool {
+        guard target != .mine, let viewer = store.currentPersonID,
+              viewer.lowercased() != person.id.lowercased(), person.personStatus == "active" else { return false }
+        return person.personType == "person" || (person.personType == "application" &&
+            person.personDomain.lowercased() != store.instanceMetadata?.instanceDomain.lowercased())
     }
 
     @ViewBuilder
     private func profileActions(for person: Person) -> some View {
         let id = person.id.lowercased()
         let ownProfile = target == .mine || store.currentPersonID?.lowercased() == id
+        if !ownProfile && !store.blocks.canInteract(id) {
+            BlockNotice(id: id, name: person.personProfile.personName)
+        } else {
+            regularActions(person, id: id, ownProfile: ownProfile)
+        }
+    }
+
+    @ViewBuilder
+    private func regularActions(_ person: Person, id: String, ownProfile: Bool) -> some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: 12))
             : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
@@ -475,7 +510,7 @@ struct PersonView: View {
 
     private func toggleFollow(_ id: String, status: FollowStatus) {
         Task {
-            guard store.follows.states[id]?.status == status else { return }
+            guard store.blocks.canInteract(id), store.follows.states[id]?.status == status else { return }
             if await store.follows.toggle(personID: id, currentPersonID: store.currentPersonID,
                                           credentials: { try await store.authorizedCredentials() }) {
                 _ = await load()
@@ -520,6 +555,10 @@ struct PersonView: View {
                 try Task.checkCancellation()
                 guard session == store.sessionRevision else { return false }
                 if let ownID = store.currentPersonID, ownID.lowercased() != result.id.lowercased() {
+                    if supportsBlock(result) {
+                        await store.blocks.refresh(id: result.id) { try await store.authorizedCredentials() }
+                    }
+                    guard session == store.sessionRevision, !Task.isCancelled, store.blocks.canInteract(result.id) else { return true }
                     await store.follows.load(personID: result.id) { try await store.authorizedCredentials() }
                 }
             }

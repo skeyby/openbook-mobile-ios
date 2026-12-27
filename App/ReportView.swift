@@ -17,6 +17,10 @@ struct ReportMenu: View {
             Button(L10n.text("report.action"), systemImage: "flag") {
                 navigation.report = ReportRequest(target: target, session: store.sessionRevision)
             }
+            if !store.blocks.unsupported {
+                Divider()
+                BlockButton(id: target.author.id, name: target.author.personName)
+            }
         } label: {
             Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
         }

@@ -96,8 +96,8 @@ struct TimelineView: View {
         }
     }
 
-    private var pollingSession: Int? {
-        scenePhase == .active && !store.requiresReauthentication ? store.sessionRevision : nil
+    private var pollingSession: String? {
+        scenePhase == .active && !store.requiresReauthentication ? "\(store.sessionRevision)-\(store.blocks.revision)" : nil
     }
 
     private var timelineNavigation: some View {
@@ -109,10 +109,11 @@ struct TimelineView: View {
                 #endif
                 .navigationDestination(for: AppRoute.self) { route in
                     switch route {
+                    case .blockedAccounts: BlockedAccountsView()
                     case .settings: SettingsView(instanceHost: instanceHost)
                     case .myProfile: PersonView(target: .mine)
-                    case .followRequests: FollowRequestsView()
-                    case .notifications: NotificationsView()
+                    case .followRequests: FollowRequestsView().id(store.blocks.revision)
+                    case .notifications: NotificationsView().id(store.blocks.revision)
                     case .messages: ConversationsView()
                     case .messageSearch: MessageSearchView().modifier(BackNavigation())
                     case .newMessage(let contact):
@@ -127,7 +128,7 @@ struct TimelineView: View {
                     case .hashtags: HashtagsView()
                     case .post(let id): PostDetailView(postID: id, api: store.api)
                     case .postComment(let postID, let commentID): PostDetailView(postID: postID, focusCommentID: commentID, api: store.api)
-                    case .people(let id, let relationship): PeopleView(personID: id, relationship: relationship)
+                    case .people(let id, let relationship): PeopleView(personID: id, relationship: relationship).id(store.blocks.revision)
                     }
                 }
                 .toolbar {
@@ -151,6 +152,12 @@ struct TimelineView: View {
                 }
         }
         .environment(navigation)
+        .modifier(BlockConfirmation(navigation: navigation))
+        .task {
+            if !store.blocks.pages.hasLoaded && !store.blocks.unsupported {
+                await store.loadBlocks(reset: true)
+            }
+        }
         #if os(macOS)
         .focusedSceneValue(\.settingsNavigation, navigation)
         #endif
@@ -537,7 +544,8 @@ struct PostRow: View {
                 Label(location.displayName, systemImage: "mappin.and.ellipse")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if let original = post.quotedPost, let current = store.management.currentQuotablePost(original) {
+            if let original = post.quotedPost, !store.blocks.restricted(original.postAuthor.id),
+               let current = store.management.currentQuotablePost(original) {
                 Button { navigation.path.append(.post(current.id)) } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         Label(L10n.text("quote.title"), systemImage: "quote.bubble")

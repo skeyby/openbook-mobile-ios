@@ -20,6 +20,7 @@ enum FeedLayout {
 struct PostListView<Header: View, RefreshControl: View>: View {
     @EnvironmentObject private var store: AppStore
     @State private var feed: PostFeed
+    @State private var blockRevision: Int?
     let title: String?
     let isRefreshingHeader: Bool
     let columnWidth: CGFloat?
@@ -95,7 +96,13 @@ struct PostListView<Header: View, RefreshControl: View>: View {
                 refreshControl(PostRefreshButton(isDisabled: feed.isLoading || isRefreshingHeader, refresh: refresh))
             }
         }
-        .task { if !feed.timeline.hasLoaded { await load(reset: true) } }
+        .task(id: store.blocks.revision) {
+            if let blockRevision, blockRevision != store.blocks.revision {
+                feed = PostFeed(source: feed.source, api: store.api)
+            }
+            blockRevision = store.blocks.revision
+            if !feed.timeline.hasLoaded { await load(reset: true) }
+        }
         .refreshable { await refresh() }
     }
 
@@ -106,6 +113,8 @@ struct PostListView<Header: View, RefreshControl: View>: View {
 
     private var visiblePosts: [Post] {
         feed.timeline.posts.compactMap { post in
+            guard !store.blocks.restricted(post.postAuthor.id) else { return nil }
+            if let boost = post.postAnnounce, store.blocks.restricted(boost.announceAuthor.id) { return nil }
             if let collectionID, store.collectionMembership.wasRemoved(postID: post.id, from: collectionID) { return nil }
             return store.management.current(post)
         }
@@ -118,12 +127,13 @@ struct PostListView<Header: View, RefreshControl: View>: View {
         await load(reset: true)
     }
     private func load(reset: Bool) async {
+        let currentFeed = feed
         let reactionRevision = store.likes.revision
         let announceRevision = store.announces.revision
         let managementRevision = store.management.revision
         let commentRevision = store.comments.revision
         let membershipRevision = store.collectionMembership.revision
-        if let page = await feed.load(reset: reset, credentials: { try await store.authorizedCredentials() }) {
+        if let page = await currentFeed.load(reset: reset, credentials: { try await store.authorizedCredentials() }), currentFeed === feed {
             store.likes.ingest(page.posts, ifRevision: reactionRevision)
             store.announces.ingest(page.posts, ifRevision: announceRevision)
             store.management.ingest(page.posts, ifRevision: managementRevision)

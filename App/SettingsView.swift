@@ -57,6 +57,11 @@ struct SettingsView: View {
                     }
                     .padding(.vertical, 4)
                 }
+                if !store.blocks.unsupported {
+                    NavigationLink(value: AppRoute.blockedAccounts) {
+                        Label(L10n.text("block.title"), systemImage: "person.crop.circle.badge.minus")
+                    }
+                }
             }
 
             Section(L10n.text("settings.instance")) {

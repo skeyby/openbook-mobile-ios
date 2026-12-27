@@ -306,7 +306,9 @@ private struct CollectionMemberRow: View {
         VStack(alignment: .leading, spacing: 6) {
             PersonReferenceLink(person: member.person)
             if !member.person.isDeleted, let selfID = store.currentPersonID, id != selfID.lowercased() {
-                if store.follows.pending.contains(id) {
+                if !store.blocks.canInteract(id) {
+                    Text(L10n.text("block.unavailable")).font(.caption).foregroundStyle(.secondary)
+                } else if store.follows.pending.contains(id) {
                     ProgressView().controlSize(.small)
                 } else if let error = store.follows.errors[id] {
                     Text(error).font(.footnote).foregroundStyle(.secondary)
@@ -319,6 +321,7 @@ private struct CollectionMemberRow: View {
                     case .some(.none):
                         Button(L10n.text("follow.action"), systemImage: "person.badge.plus") {
                             Task {
+                                guard store.blocks.canInteract(id) else { return }
                                 store.follows.seed(member.follow, for: id)
                                 await store.follows.toggle(personID: id, currentPersonID: selfID) { try await store.authorizedCredentials() }
                             }
