@@ -7856,29 +7856,6 @@
         }
       }
     },
-    "login.preview" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Early release · Experimental APIs support the timeline, profiles and follow requests. Your instance must be reachable from this device."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ensiversio · Kokeelliset rajapinnat tukevat aikajanaa, profiileja ja seuraamispyyntöjä. Laitteelta on saatava yhteys palvelimeen."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prima versione · Le API sono sperimentali e consentono di interagire con timeline, profili e richieste di follow. L’istanza deve essere raggiungibile da questo dispositivo."
-          }
-        }
-      }
-    },
     "login.privacy" : {
       "extractionState" : "manual",
       "localizations" : {

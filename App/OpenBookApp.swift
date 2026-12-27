@@ -79,8 +79,6 @@ struct ConnectView: View {
                     }
                     Label(L10n.text("login.privacy"), systemImage: "lock.shield")
                         .font(.footnote).foregroundStyle(.secondary)
-                    Text(L10n.text("login.preview"))
-                        .font(.footnote).foregroundStyle(.secondary)
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 24) { appLinks }.fixedSize(horizontal: true, vertical: false)
                         VStack(alignment: .leading, spacing: 4) { appLinks }
