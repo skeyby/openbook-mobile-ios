@@ -1,12 +1,42 @@
 {
   "instanceName": "Example Social",
+  "instanceSoftware": "OpenBook",
+  "instanceVersion": "26.48.rc1",
   "instanceDomain": "social.example",
   "instanceUrl": "https://social.example",
   "instanceDescription": "",
+  "instanceCapabilities": {
+    "video": false,
+    "audio": true,
+    "avif": true,
+    "hdr": false,
+    "geotagging": true,
+    "exif": true
+  },
   "instanceUploadLimits": {
     "maxAttachmentsPerPost": 4,
     "maxAttachmentBytes": 8388608,
     "maxVideoAttachmentBytes": null,
-    "maxRequestBytes": 67108864
+    "maxRequestBytes": 67108864,
+    "maxVideoDurationSeconds": null,
+    "acceptedImageMimeTypes": [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "image/avif"
+    ],
+    "acceptedAudioMimeTypes": [
+      "audio/mpeg",
+      "audio/ogg",
+      "audio/wav",
+      "audio/x-wav",
+      "audio/mp4",
+      "audio/x-m4a",
+      "audio/flac",
+      "audio/webm",
+      "audio/aac"
+    ],
+    "acceptedVideoMimeTypes": []
   }
 }

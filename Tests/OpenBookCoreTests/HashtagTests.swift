@@ -30,6 +30,15 @@ private final class HashtagProtocol: URLProtocol, @unchecked Sendable {
         guard parts.host == "example.org", parts.scheme == "https",
               request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture" else { return (400, Data(), [:]) }
         if parts.path == "/rest/v1/search" {
+            if mode == "exact" || mode == "recipient" {
+                guard request.httpMethod == "GET" else { return (400, Data(), [:]) }
+                var expected = ["q": "@alex@social.example"]
+                if mode == "recipient" { expected["type"] = "profile" }
+                if query == expected { return (200, Data(#"{"profiles":[]}"#.utf8), [:]) }
+                expected["resolve"] = "true"
+                guard query == expected else { return (400, Data(), [:]) }
+                return (200, try fixture("search-profiles"), [:])
+            }
             if mode == "legacy" {
                 if query["type"] != nil {
                     return (422, Data(#"{"errors":{"type":["Unsupported type"]}}"#.utf8), [:])
@@ -110,6 +119,18 @@ private final class HashtagProtocol: URLProtocol, @unchecked Sendable {
         let token = try JSONDecoder().decode(TokenResponse.self, from: Data(#"{"access_token":"fixture","token_type":"Bearer","expires_in":3600}"#.utf8))
         return (APIClient(session: URLSession(configuration: configuration)),
                 try Credentials(instance: Instance("https://example.org"), clientID: "test", token: token))
+    }
+
+    @Test func fullAddressLookupIsOptInForMixedAndRecipientSearch() async throws {
+        let (api, auth) = try setup("exact")
+        let (picker, _) = try setup("recipient")
+        let term = " @alex@social.example "
+        #expect(try await api.search(query: term, credentials: auth).profiles?.isEmpty == true)
+        #expect(try await picker.searchProfiles(query: term, credentials: auth).isEmpty)
+        let mixed = try await api.search(query: term, resolve: true, credentials: auth)
+        let recipients = try await picker.searchProfiles(query: term, resolve: true, credentials: auth)
+        #expect(mixed.profiles?.first?.handle == "@alex@social.example")
+        #expect(recipients.first?.handle == "@alex@social.example")
     }
 
     @Test func combinedSearchAndHashtagFilterDecodeTheRightSections() async throws {

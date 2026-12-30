@@ -96,6 +96,89 @@ import Testing
         }
     }
 
+    @Test(arguments: ["alex@social.example", " @alex@social.example ", "@alex@localhost", "@alex@node-1.social.example"])
+    func submitAfterEmptySuggestionsResolvesOnlyOnce(_ handle: String) async throws {
+        let search = DiscoverySearch(debounce: .zero)
+        search.updateQuery(handle)
+        let local = try #require(search.request)
+        #expect(!local.resolve)
+        await search.load(local) { _ in DiscoveryResults(profiles: [], hashtags: []) }
+        #expect(search.canResolve)
+        search.submit()
+        let exact = try #require(search.request)
+        #expect(exact.resolve)
+        search.submit()
+        #expect(search.request == exact)
+        await search.load(exact) { term in
+            #expect(term == handle.trimmingCharacters(in: .whitespaces))
+            return DiscoveryResults(profiles: [], hashtags: [])
+        }
+        #expect(!search.canResolve)
+        search.updateQuery("other@social.example")
+        #expect(search.request?.resolve == false)
+    }
+
+    @Test func reopeningCancelledLookupOnlyResumesLocalSuggestions() async throws {
+        let search = DiscoverySearch(debounce: .zero)
+        search.updateQuery("@alex@social.example")
+        let queued = try #require(search.request)
+        search.submit()
+        let submitted = try #require(search.request)
+        #expect(submitted.resolve)
+        search.cancelPending()
+        search.resume()
+        #expect(search.request?.resolve == false)
+        for stale in [queued, submitted] {
+            await search.load(stale) { _ in
+                Issue.record("Cancelled search must not reach the server")
+                return DiscoveryResults(profiles: [], hashtags: nil)
+            }
+        }
+        #expect(search.canResolve)
+    }
+
+    @Test func submitSupersedesRunningSuggestions() async throws {
+        let search = DiscoverySearch(debounce: .zero)
+        search.updateQuery("@alex@social.example")
+        let local = try #require(search.request)
+        let profile = try reference()
+        await search.load(local) { _ in
+            search.submit()
+            let exact = try #require(search.request)
+            #expect(exact.resolve)
+            await search.load(exact) { _ in DiscoveryResults(profiles: [profile], hashtags: nil) }
+            return DiscoveryResults(profiles: [], hashtags: nil)
+        }
+        guard case .results(let results) = search.state else {
+            Issue.record("Missing exact result")
+            return
+        }
+        #expect(results.profiles?.first?.id == profile.id)
+    }
+
+    @Test(arguments: [true, false])
+    func retryKeepsOriginalLookupMode(_ resolve: Bool) async throws {
+        let search = DiscoverySearch(debounce: .zero)
+        search.updateQuery("alex@social.example")
+        if resolve { search.submit() }
+        let first = try #require(search.request)
+        #expect(first.resolve == resolve)
+        await search.load(first) { _ in throw URLError(.timedOut) }
+        search.retry()
+        #expect(search.request?.resolve == resolve)
+    }
+
+    @Test(arguments: [
+        "alex", "#tag", "@alex", "alex@", "@a@b@c", "a b@c.org", "https://example.org/@name", "#a@b.org",
+        "@alex@social", "alex@social.", "alex@social..example", "alex@-social.example", "alex@social.example,"
+    ])
+    func ordinarySearchStaysLocal(_ term: String) {
+        let search = DiscoverySearch()
+        search.updateQuery(term)
+        search.submit()
+        #expect(search.request?.resolve == false)
+    }
+
     private func reference() throws -> PersonReference {
         let url = try #require(Bundle.module.url(forResource: "search-profiles", withExtension: "json", subdirectory: "Fixtures"))
         let result = try JSONDecoder().decode(DiscoveryResults.self, from: Data(contentsOf: url))

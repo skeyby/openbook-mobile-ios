@@ -17,7 +17,7 @@ Tutti i percorsi REST sotto `/rest/v1`; OAuth e discovery alla radice.
 | Operazioni | Copertura |
 | --- | --- |
 | POST /oauth/register, POST /oauth/token | Registrazione client pubblico, Authorization Code/PKCE, rinnovo serializzato |
-| GET /instance | Nome nella home e dati dell’istanza in Impostazioni (descrizione, icona, regolamento, privacy, profilo di contatto ed email se disponibili) |
+| GET /instance | Limiti numerici di upload, nome nella home e dati dell’istanza in Impostazioni (descrizione, icona, regolamento, privacy, profilo di contatto ed email se disponibili) |
 | GET /me | Identità autenticata e presentazione del proprio profilo |
 | POST /me/delete/code | Invio esplicito senza corpo. Il 204 conferma solo l’invio del codice, valido dieci minuti con lo stesso Bearer. Massimo due richieste in dieci minuti. |
 | POST /me/delete | Conferma con il solo campo JSON `confirmationCode`, stringa di otto cifre ASCII. Massimo cinque tentativi in dieci minuti. Solo il 204 conferma l’eliminazione. |
@@ -85,7 +85,9 @@ GET /hashtags/{tag} restituisce il nome canonico e `followStatus`. Per il tag le
 
 ## Ricerca
 
-GET /search richiede Bearer con scope `api`. La ricerca libera invia `q` e mostra le sezioni `profiles` e `hashtags` restituite. Un termine che inizia con `#` invia anche `type=hashtag` e mostra solo i tag. Se un server precedente rifiuta il solo parametro `type` con 422, la sezione hashtag risulta indisponibile e può essere verificata nuovamente su richiesta. Gli errori riferiti al termine restano errori di validazione. Una sezione assente segnala una funzionalità non esposta e un array vuoto indica zero corrispondenze. La risoluzione delle menzioni usa ancora `type=profile`. L’istanza determina soglia minima e limite per sezione. L’interfaccia distingue errori di validazione, accesso, limiti e guasti temporanei. Non ci sono continuazioni né richieste condizionali.
+GET /search richiede Bearer con scope `api`. La ricerca libera invia `q` e mostra le sezioni `profiles` e `hashtags` restituite. Un termine che inizia con `#` invia anche `type=hashtag` e mostra solo i tag. Se un server precedente rifiuta il solo parametro `type` con 422, la sezione hashtag risulta indisponibile e può essere verificata nuovamente su richiesta. Gli errori riferiti al termine restano errori di validazione. Una sezione assente segnala una funzionalità non esposta e un array vuoto indica zero corrispondenze. La risoluzione delle menzioni usa ancora `type=profile`. L’istanza determina soglia minima e limite per sezione. Il client mostra la prima pagina e ignora le sezioni aggiuntive `posts` e `hasMore`. L’interfaccia distingue errori di validazione, accesso, limiti e guasti temporanei. Il client non richiede continuazioni né usa richieste condizionali per la ricerca.
+
+I suggerimenti omettono `resolve`. Confermando `utente@dominio` o `@utente@dominio` nella ricerca generale o nella scelta del destinatario (`type=profile`), il client invia `resolve=true` senza `after`. L’istanza può contattare il server remoto e restituire in `profiles` il solo profilo esatto, anche se sconosciuto o non elencato. Le istanze che ignorano il parametro mantengono la ricerca locale.
 
 Toccando una menzione completa in un post, commento o biografia, il client cerca l’handle e richiede una corrispondenza esatta di nome utente e dominio, senza distinzione tra maiuscole e minuscole. La corrispondenza deve identificare un solo UUID, usato poi per caricare il profilo tramite `GET /persons/{personId}`. La ricerca opera sui profili visibili e conosciuti dall’istanza.
 

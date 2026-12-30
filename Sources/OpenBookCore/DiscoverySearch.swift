@@ -32,12 +32,28 @@ public final class DiscoverySearch {
         fileprivate let id = UUID()
         fileprivate let term: String
         fileprivate let delay: Duration
+        public let resolve: Bool
     }
 
     public private(set) var query = ""
     public private(set) var state: State = .idle
     public private(set) var request: Request?
     private let debounce: Duration
+    private var submittedAddress = false
+
+    public var canResolve: Bool {
+        !submittedAddress && Self.isAddress(term)
+    }
+
+    nonisolated static func isAddress(_ term: String) -> Bool {
+        guard term.utf8.count <= 2048,
+              let match = term.wholeMatch(of: #/@?[^@\s/:?#]+@([A-Za-z0-9.-]+)/#) else { return false }
+        let domain = match.1
+        guard domain.count <= 253, domain.contains(".") || domain.lowercased() == "localhost" else { return false }
+        return domain.split(separator: ".", omittingEmptySubsequences: false).allSatisfy {
+            (1...63).contains($0.count) && $0.first != "-" && $0.last != "-"
+        }
+    }
 
     public init(debounce: Duration = .milliseconds(300)) {
         self.debounce = debounce
@@ -56,17 +72,32 @@ public final class DiscoverySearch {
 
     public func resume() {
         guard case .idle = state, request == nil, term.count >= 2 else { return }
-        request = Request(term: term, delay: debounce)
+        submittedAddress = false
+        request = Request(term: term, delay: debounce, resolve: false)
     }
 
     public func submit() {
-        guard !term.isEmpty else { return }
+        guard !term.isEmpty, request?.resolve != true else { return }
+        let resolve = Self.isAddress(term)
         switch state {
-        case .loading, .results: return
-        case .idle, .unavailable, .failure:
-            state = .idle
-            request = Request(term: term, delay: .zero)
+        case .loading, .results:
+            guard resolve && !submittedAddress else { return }
+        default: break
         }
+        submittedAddress = resolve
+        startImmediateSearch()
+    }
+
+    public func retry() {
+        switch state {
+        case .failure, .unavailable: startImmediateSearch()
+        default: break
+        }
+    }
+
+    private func startImmediateSearch() {
+        state = .idle
+        request = Request(term: term, delay: .zero, resolve: submittedAddress)
     }
 
     public func cancelPending() {

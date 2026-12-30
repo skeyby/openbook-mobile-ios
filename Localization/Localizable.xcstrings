@@ -12646,6 +12646,29 @@
         }
       }
     },
+    "search.resolve" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Look up full address"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hae koko osoitteella"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca per indirizzo completo"
+          }
+        }
+      }
+    },
     "search.scope" : {
       "extractionState" : "manual",
       "localizations" : {

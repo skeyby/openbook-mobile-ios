@@ -673,6 +673,8 @@ struct MessageSearchView: View {
     }
 
     var body: some View {
+        let request = search.request
+        let session = store.sessionRevision
         List {
             switch search.state {
             case .idle:
@@ -689,12 +691,14 @@ struct MessageSearchView: View {
             case .loading: ProgressView()
             case .failure(let message):
                 Text(message)
-                Button(L10n.text("action.retry")) { search.submit() }
+                Button(L10n.text("action.retry")) { search.retry() }
             case .unavailable:
                 Text(L10n.text("search.unavailable"))
             case .results(let result):
                 let contacts = contacts(result.profiles ?? [])
-                if contacts.isEmpty {
+                if contacts.isEmpty && search.canResolve {
+                    Button(L10n.text("search.resolve")) { search.submit() }
+                } else if contacts.isEmpty {
                     ContentUnavailableView.search(text: search.query)
                 }
                 ForEach(contacts, id: \.id) { contact in
@@ -711,14 +715,14 @@ struct MessageSearchView: View {
         .navigationTitle(select == nil ? L10n.text("messages.new") : L10n.text("share.private"))
         .searchable(text: Binding(get: { search.query }, set: search.updateQuery), prompt: L10n.text("people.placeholder"))
         .onSubmit(of: .search) { search.submit() }
-        .task(id: search.request) {
-            guard let request = search.request else { return }
-            let session = store.sessionRevision
+        .task(id: request) {
+            guard let request else { return }
             await search.load(request) { term in
                 guard session == store.sessionRevision else { throw CancellationError() }
                 let auth = try await store.authorizedCredentials()
-                guard session == store.sessionRevision else { throw CancellationError() }
-                let profiles = try await store.api.searchProfiles(query: term, credentials: auth)
+                try Task.checkCancellation()
+                guard session == store.sessionRevision, search.request == request else { throw CancellationError() }
+                let profiles = try await store.api.searchProfiles(query: term, resolve: request.resolve, credentials: auth)
                 guard session == store.sessionRevision else { throw CancellationError() }
                 return DiscoveryResults(profiles: profiles, hashtags: nil)
             }

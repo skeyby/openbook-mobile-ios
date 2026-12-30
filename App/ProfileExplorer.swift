@@ -58,8 +58,8 @@ struct SearchPanel: View {
                 guard session == store.sessionRevision else { throw CancellationError() }
                 let credentials = try await store.authorizedCredentials()
                 try Task.checkCancellation()
-                guard session == store.sessionRevision else { throw CancellationError() }
-                let result = try await store.api.search(query: term, credentials: credentials)
+                guard session == store.sessionRevision, search.request == request else { throw CancellationError() }
+                let result = try await store.api.search(query: term, resolve: request.resolve, credentials: credentials)
                 guard session == store.sessionRevision, search.request == request else { throw CancellationError() }
                 try Task.checkCancellation()
                 store.hashtagFollows.ingest(result.hashtags ?? [], ifRevision: revision)
@@ -157,7 +157,11 @@ struct SearchPanel: View {
             let hashtags = result.hashtags ?? []
             let exact = missingExactHashtag(in: result)
             if profiles.isEmpty && hashtags.isEmpty && exact == nil {
-                Text(L10n.text("search.empty")).foregroundStyle(.secondary).padding(8)
+                if search.canResolve {
+                    Button(L10n.text("search.resolve")) { search.submit() }.padding(8)
+                } else {
+                    Text(L10n.text("search.empty")).foregroundStyle(.secondary).padding(8)
+                }
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     if !profiles.isEmpty {
@@ -187,13 +191,13 @@ struct SearchPanel: View {
                      ? L10n.text("search.noTags")
                      : L10n.text("search.disabled"))
                     .foregroundStyle(.secondary)
-                Button(L10n.text("action.retry")) { search.submit() }
+                Button(L10n.text("action.retry")) { search.retry() }
             }
             .padding(8)
         case .failure(let message):
             VStack(alignment: .leading, spacing: 4) {
                 Text(message).foregroundStyle(.secondary)
-                Button(L10n.text("action.retry")) { search.submit() }
+                Button(L10n.text("action.retry")) { search.retry() }
             }
             .padding(8)
         }

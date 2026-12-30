@@ -37,6 +37,12 @@ Choose **Search** from the account menu. Type a name, username or full
 handle. Start with `#` to search only for hashtags. Your instance determines
 the result limit and which remote profiles it can find.
 
+Suggestions come from your instance. To find an unlisted profile or one
+your instance doesn't know yet, enter `@user@domain` or `user@domain`
+and press **Search** or Return. If there are no suggestions, you can
+also select **Look up full address**. Your instance may contact the
+remote server. This also works when choosing a message recipient.
+
 Results appear as you type. On iPhone, scroll above the keyboard to see
 more than the first three results. On Mac, use the search popover. Open a
 result and go back to return to the same search.

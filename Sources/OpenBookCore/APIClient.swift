@@ -58,21 +58,29 @@ public struct APIClient: Sendable {
         try await decode(authorizedRequest(path: "/rest/v1/me", credentials: credentials)).0
     }
 
-    public func searchProfiles(query: String, credentials: Credentials) async throws -> [PersonReference] {
+    private func searchParameters(_ term: String, resolve: Bool) -> [URLQueryItem] {
+        var parameters = [URLQueryItem(name: "q", value: term)]
+        if resolve && DiscoverySearch.isAddress(term) {
+            parameters.append(.init(name: "resolve", value: "true"))
+        }
+        return parameters
+    }
+
+    public func searchProfiles(query: String, resolve: Bool = false, credentials: Credentials) async throws -> [PersonReference] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { throw OpenBookError.message(L10n.text("search.personRequired")) }
-        let parameters = [URLQueryItem(name: "q", value: term), .init(name: "type", value: "profile")]
+        var parameters = searchParameters(term, resolve: resolve)
+        parameters.append(.init(name: "type", value: "profile"))
         let (result, _): (ProfileSearchResponse, HTTPURLResponse) = try await decode(
             authorizedRequest(path: "/rest/v1/search", query: parameters, credentials: credentials))
         return result.profiles
     }
 
-    public func search(query: String, credentials: Credentials) async throws -> DiscoveryResults {
+    public func search(query: String, resolve: Bool = false, credentials: Credentials) async throws -> DiscoveryResults {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { throw OpenBookError.message(L10n.text("search.required")) }
-        let query = [URLQueryItem(name: "q", value: term)]
         let hashtagsOnly = term.hasPrefix("#")
-        var parameters = query
+        var parameters = searchParameters(term, resolve: resolve)
         if hashtagsOnly { parameters.append(.init(name: "type", value: "hashtag")) }
         do {
             let result: DiscoveryResults = try await decode(

@@ -47,6 +47,9 @@ private final class InstanceProtocol: URLProtocol, @unchecked Sendable {
             let metadata = try JSONDecoder().decode(InstanceMetadata.self, from: Data(contentsOf: url))
             #expect(metadata.instanceName == "Example Social")
             #expect((metadata.instanceIcon == nil) == (name == "withoutIcon"))
+            let limits = try #require(metadata.instanceUploadLimits)
+            #expect(limits.maxRequestBytes == 67_108_864)
+            #expect(limits.allowsVideo == (name == "configured"))
             if name == "withoutIcon" { #expect(metadata.instanceDescription.isEmpty) }
         }
         let empty = Data(#"{"instanceName":"  \n ","instanceDomain":"example.org","instanceUrl":"https://example.org","instanceDescription":"","futureField":true}"#.utf8)
